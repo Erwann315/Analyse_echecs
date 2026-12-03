@@ -1,0 +1,9 @@
+{
+  // Publication du site : UNIQUEMENT le dossier dist/ (jamais la racine du projet).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "analyse",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist"
+  }
+}
