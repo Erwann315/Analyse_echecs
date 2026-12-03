@@ -1,0 +1,194 @@
+/* ==========================================================================
+   Design tokens — Analysé
+   --------------------------------------------------------------------------
+   Deux axes indépendants, posés sur <html> :
+     data-style = "laiton" | "aurore" | "papier" | "bordeaux" | "ocean"   (direction artistique)
+     data-theme = "dark"   | "light"               (clair / sombre)
+   Les composants n'utilisent QUE les rôles (--bg, --accent, --mv-blunder…),
+   jamais une couleur brute : changer de style = changer ce fichier.
+   ========================================================================== */
+@layer tokens {
+  :root {
+    /* --- Mouvement --- */
+    --dur-fast: 120ms;
+    --dur-med: 220ms;
+    --dur-slow: 450ms;
+    --ease-out: cubic-bezier(.2, .7, .2, 1);
+    --ease-inout: cubic-bezier(.65, 0, .35, 1);
+
+    /* --- Espacements & rayons --- */
+    --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+    --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 72px;
+    --radius-ctl: 6px;
+    --radius-card: 12px;
+
+    /* --- Typo --- */
+    --font-display: "Fraunces", Georgia, serif;
+    --font-body: "IBM Plex Sans", system-ui, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+    /* --- Échiquier (partagé UI / vidéo) --- */
+    --sq-light: #E9DFC9;
+    --sq-dark: #8C6E4E;
+    --sq-highlight: #D4A55A80;
+
+    color-scheme: dark;
+  }
+
+  /* ───────────── Style A : Ardoise & Laiton (défaut) ───────────── */
+  :root,
+  :root[data-style="laiton"] {
+    --bg: #0E1116; --surface: #161B22; --surface-2: #1D232C;
+    --text: #E8E4DA; --text-muted: #A39E92;
+    --accent: #D4A55A; --accent-ink: #0E1116;
+    --accent-2: #7FA7C9; --accent-3: #B98AA8;
+    --line: color-mix(in oklab, var(--accent) 20%, transparent);
+    --shadow: 0 1px 0 #ffffff08 inset, 0 8px 24px #0006;
+    --grain-opacity: .03;
+    --mv-brilliant: #3FC8B4; --mv-best: #7FC46A; --mv-excellent: #9DBF7A;
+    --mv-good: #8AA6C1; --mv-inaccuracy: #E6C35C; --mv-mistake: #EE8F4A;
+    --mv-blunder: #F0605A; --mv-miss: #D97AB8; --mv-book: #B8A27A; --mv-forced: #8D96A3;
+    --eval-white: #E8E4DA; --eval-black: #1A1D23;
+  }
+  :root[data-style="laiton"][data-theme="light"],
+  :root:not([data-style])[data-theme="light"] {
+    color-scheme: light;
+    --bg: #F4F1EA; --surface: #FFFDF8; --surface-2: #F0ECE2;
+    --text: #1A1D23; --text-muted: #5A5850;
+    --accent: #8A5A12; --accent-ink: #FFFDF8;
+    --accent-2: #2F5D85; --accent-3: #7A3E66;
+    --shadow: 0 1px 2px #0000000d, 0 8px 24px #1a1d2314;
+    --mv-brilliant: #0B7A6C; --mv-best: #2F7A2A; --mv-excellent: #4F6E2E;
+    --mv-good: #3D5F80; --mv-inaccuracy: #7A5A00; --mv-mistake: #A84A10;
+    --mv-blunder: #B3261E; --mv-miss: #9A2F7A; --mv-book: #6B5A35; --mv-forced: #5C6470;
+  }
+
+  /* ───────────── Style B : Aurore Nocturne ───────────── */
+  :root[data-style="aurore"] {
+    --font-display: "Unbounded", system-ui, sans-serif;
+    --font-body: "Manrope", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+    --radius-ctl: 12px; --radius-card: 20px;
+    --ease-out: cubic-bezier(.34, 1.56, .64, 1);
+    --bg: #0B0A12; --surface: #15131F; --surface-2: #1E1B2C;
+    --text: #ECEAF5; --text-muted: #9C97B3;
+    --accent: #7CF0D2; --accent-ink: #0B0A12;
+    --accent-2: #A98BFF; --accent-3: #FF8AC8;
+    --shadow: 0 0 0 1px #ffffff0d, 0 10px 40px #7cf0d214;
+    --grain-opacity: .02;
+    --sq-light: #CFC8E8; --sq-dark: #5B4E8C; --sq-highlight: #7CF0D270;
+    --mv-brilliant: #5CF2D6; --mv-best: #8BE37A; --mv-excellent: #B4DD8E;
+    --mv-good: #86B4FF; --mv-inaccuracy: #FFD66B; --mv-mistake: #FF9F5A;
+    --mv-blunder: #FF6B7A; --mv-miss: #E58BFF; --mv-book: #C9B48E; --mv-forced: #9C97B3;
+    --eval-white: #ECEAF5; --eval-black: #15131F;
+  }
+  :root[data-style="aurore"][data-theme="light"] {
+    color-scheme: light;
+    --bg: #F5F3FA; --surface: #FFFFFF; --surface-2: #EEEAF7;
+    --text: #16131F; --text-muted: #5A5470;
+    --accent: #0A7A65; --accent-ink: #FFFFFF;
+    --accent-2: #5B3FD1; --accent-3: #B0287A;
+    --shadow: 0 1px 2px #16131f10, 0 10px 30px #5b3fd114;
+    --mv-brilliant: #08776A; --mv-best: #2E7D32; --mv-excellent: #557A2C;
+    --mv-good: #2B5FB8; --mv-inaccuracy: #7D6200; --mv-mistake: #B04A00;
+    --mv-blunder: #C2182B; --mv-miss: #8E2DB0; --mv-book: #6E5D3A; --mv-forced: #5A5470;
+  }
+
+  /* ───────────── Style C : Papier de Tournoi ───────────── */
+  :root[data-style="papier"] {
+    --font-display: "Bricolage Grotesque", system-ui, sans-serif;
+    --font-body: "Public Sans", system-ui, sans-serif;
+    --font-mono: "DM Mono", ui-monospace, monospace;
+    --radius-ctl: 2px; --radius-card: 2px;
+    --ease-out: cubic-bezier(.4, 0, .2, 1);
+    --dur-med: 160ms;
+    --bg: #1A1714; --surface: #24201C; --surface-2: #2D2823;
+    --text: #F2EDE4; --text-muted: #B3AA9C;
+    --accent: #FF6A3D; --accent-ink: #1A1714;
+    --accent-2: #4CCFBF; --accent-3: #EBC351;
+    --shadow: none;
+    --grain-opacity: .06;
+    --sq-light: #EDE4D0; --sq-dark: #6F8F7A; --sq-highlight: #FF6A3D66;
+    --mv-brilliant: #4CCFBF; --mv-best: #93C96F; --mv-excellent: #B5C98A;
+    --mv-good: #8FB2D6; --mv-inaccuracy: #EBC351; --mv-mistake: #F28B47;
+    --mv-blunder: #FF5C4D; --mv-miss: #E07DB8; --mv-book: #C2AD86; --mv-forced: #B3AA9C;
+    --eval-white: #F2EDE4; --eval-black: #24201C;
+  }
+  :root[data-style="papier"][data-theme="light"] {
+    color-scheme: light;
+    --bg: #F3EEE3; --surface: #FBF8F1; --surface-2: #EDE6D7;
+    --text: #1C1A17; --text-muted: #5E574C;
+    --accent: #C2410C; --accent-ink: #FBF8F1;
+    --accent-2: #1F6B5C; --accent-3: #7A5D0E;
+    --mv-brilliant: #0F766E; --mv-best: #3F7A1E; --mv-excellent: #5B6B1F;
+    --mv-good: #2C5E8C; --mv-inaccuracy: #7A5C00; --mv-mistake: #A6450F;
+    --mv-blunder: #B42318; --mv-miss: #9C2C6E; --mv-book: #6B5B3E; --mv-forced: #5E574C;
+  }
+
+  /* ───────────── Style D : Bordeaux & Perle ─────────────
+     Un salon de jeu : vin profond, perle chaude, empattements classiques. */
+  :root[data-style="bordeaux"] {
+    --font-display: "Playfair Display", Georgia, serif;
+    --font-body: "Lato", system-ui, sans-serif;
+    --font-mono: "Fira Code", ui-monospace, monospace;
+    --radius-ctl: 4px; --radius-card: 8px;
+    --bg: #130C10; --surface: #1D1318; --surface-2: #27191F;
+    --text: #F0E6E8; --text-muted: #B09AA0;
+    --accent: #E8788A; --accent-ink: #1A0B10;
+    --accent-2: #D9B382; --accent-3: #9FB7D9;
+    --shadow: 0 1px 0 #ffffff08 inset, 0 10px 28px #0007;
+    --grain-opacity: .035;
+    --sq-light: #EADBD2; --sq-dark: #9A5B66; --sq-highlight: #E8788A70;
+    --mv-brilliant: #3FC8B4; --mv-best: #7FC46A; --mv-excellent: #9DBF7A;
+    --mv-good: #8AA6C1; --mv-inaccuracy: #E6C35C; --mv-mistake: #EE8F4A;
+    --mv-blunder: #F0605A; --mv-miss: #D97AB8; --mv-book: #B8A27A; --mv-forced: #A39AA0;
+    --eval-white: #F0E6E8; --eval-black: #1D1318;
+  }
+  :root[data-style="bordeaux"][data-theme="light"] {
+    color-scheme: light;
+    --bg: #F7F1F2; --surface: #FFFDFD; --surface-2: #F1E7E9;
+    --text: #231519; --text-muted: #62494F;
+    --accent: #9B2335; --accent-ink: #FFFDFD;
+    --accent-2: #7A5A1E; --accent-3: #2F5D85;
+    --shadow: 0 1px 2px #23151910, 0 8px 24px #9b233514;
+    --mv-brilliant: #0B7A6C; --mv-best: #2F7A2A; --mv-excellent: #4F6E2E;
+    --mv-good: #3D5F80; --mv-inaccuracy: #7A5A00; --mv-mistake: #A84A10;
+    --mv-blunder: #B3261E; --mv-miss: #9A2F7A; --mv-book: #6B5A35; --mv-forced: #5C6470;
+  }
+
+  /* ───────────── Style E : Océan & Corail ─────────────
+     Un port de nuit : bleu marine profond, corail vif, angles généreux. */
+  :root[data-style="ocean"] {
+    --font-display: "Sora", system-ui, sans-serif;
+    --font-body: "DM Sans", system-ui, sans-serif;
+    --font-mono: "Space Mono", ui-monospace, monospace;
+    --radius-ctl: 10px; --radius-card: 16px;
+    --bg: #0A1220; --surface: #111C30; --surface-2: #19263E;
+    --text: #E6EDF7; --text-muted: #9AA9C0;
+    --accent: #FF8A5B; --accent-ink: #0A1220;
+    --accent-2: #5CC8E8; --accent-3: #B79BFF;
+    --shadow: 0 0 0 1px #ffffff0a, 0 12px 32px #0008;
+    --grain-opacity: .02;
+    --sq-light: #D9E4F2; --sq-dark: #4F7CAC; --sq-highlight: #FF8A5B66;
+    --mv-brilliant: #3FC8B4; --mv-best: #7FC46A; --mv-excellent: #9DBF7A;
+    --mv-good: #8AB4E0; --mv-inaccuracy: #E6C35C; --mv-mistake: #EE8F4A;
+    --mv-blunder: #F0605A; --mv-miss: #D97AB8; --mv-book: #B8A27A; --mv-forced: #8D9BB0;
+    --eval-white: #E6EDF7; --eval-black: #111C30;
+  }
+  :root[data-style="ocean"][data-theme="light"] {
+    color-scheme: light;
+    --bg: #F2F6FB; --surface: #FFFFFF; --surface-2: #E8EFF8;
+    --text: #0F1A2B; --text-muted: #4A5B75;
+    --accent: #B8441A; --accent-ink: #FFFFFF;
+    --accent-2: #1F6F93; --accent-3: #5B3FD1;
+    --shadow: 0 1px 2px #0f1a2b10, 0 10px 28px #1f6f9318;
+    --mv-brilliant: #0B7A6C; --mv-best: #2F7A2A; --mv-excellent: #4F6E2E;
+    --mv-good: #2B5FB8; --mv-inaccuracy: #7A5A00; --mv-mistake: #A84A10;
+    --mv-blunder: #B3261E; --mv-miss: #9A2F7A; --mv-book: #6B5A35; --mv-forced: #4A5B75;
+  }
+
+  /* Mouvement réduit : toutes les durées tombent à zéro. */
+  @media (prefers-reduced-motion: reduce) {
+    :root { --dur-fast: 0ms; --dur-med: 0ms; --dur-slow: 0ms; }
+  }
+}

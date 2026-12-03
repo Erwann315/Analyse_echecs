@@ -1,0 +1,43 @@
+/* Ordre des couches : un sélecteur d'une couche plus tardive gagne toujours,
+   quelle que soit sa spécificité. Fini les guerres de !important. */
+@layer reset, tokens, base, components, screens, utilities;
+
+@layer reset {
+  *, *::before, *::after { box-sizing: border-box; }
+  * { margin: 0; }
+  img, svg, canvas { display: block; max-width: 100%; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button { cursor: pointer; background: none; border: 0; }
+  ol, ul { list-style: none; padding: 0; }
+  [hidden] { display: none !important; }
+}
+
+@layer base {
+  html { background: var(--bg); }
+  body {
+    min-height: 100dvh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    transition: background-color var(--dur-slow) var(--ease-inout), color var(--dur-slow) var(--ease-inout);
+  }
+  /* Grain discret, en SVG inline (aucune image à télécharger). */
+  body::before {
+    content: "";
+    position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    opacity: var(--grain-opacity);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .display { font-family: var(--font-display); font-weight: 600; letter-spacing: -.01em; line-height: 1.05; }
+  h1.display { font-size: clamp(2.4rem, 5vw, 4.2rem); font-variation-settings: "SOFT" 50, "opsz" 144; text-wrap: balance; }
+  h2.display { font-size: 1.6rem; }
+  a { color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .skip-link { position: absolute; left: -999px; top: 8px; }
+  .skip-link:focus { left: 8px; z-index: 100; background: var(--surface); padding: 8px 12px; }
+  ::selection { background: color-mix(in oklab, var(--accent) 35%, transparent); }
+}

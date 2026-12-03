@@ -1,0 +1,17 @@
+# Dossier de publication : régénéré par build_dist.py
+dist/
+dist-draft/
+dist.tmp/
+dist-draft.tmp/
+
+# Fichiers temporaires
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+
+# Configuration locale de l'outil de développement
+.claude/
+
+# Brouillons marketing (non publiés)
+marketing/

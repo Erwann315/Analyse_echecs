@@ -1,0 +1,3 @@
+# Netlify : ne publier que le dossier produit par build_dist.py.
+[build]
+  publish = "dist"

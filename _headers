@@ -1,0 +1,30 @@
+# En-têtes de sécurité pour la MISE EN LIGNE (Cloudflare Pages et Netlify lisent ce fichier tel quel).
+# Ils doivent rester identiques à ceux de serve.py (qui sert à développer en local).
+# Publier UNIQUEMENT le dossier dist/ (voir build_dist.py) : serve.py, tests/ et check_vendor.py n'y sont pas.
+
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://api.chess.com https://lichess.org; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests
+  Strict-Transport-Security: max-age=63072000
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+  Cross-Origin-Resource-Policy: same-origin
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), usb=(), payment=(), display-capture=(), serial=(), bluetooth=(), hid=(), midi=(), accelerometer=(), gyroscope=(), clipboard-read=()
+
+# Le service worker doit être revérifié à chaque visite, sinon une mise à jour n'atteint jamais les visiteurs.
+/sw.js
+  Cache-Control: no-cache
+/sw-config.js
+  Cache-Control: no-cache
+/manifest.webmanifest
+  Cache-Control: no-cache
+
+# Bibliothèques tierces : noms de fichiers SANS version, donc pas de cache « immutable » (un correctif doit atteindre les visiteurs).
+/vendor/*
+  Cache-Control: public, max-age=86400, must-revalidate
+
+# Polices : les noms de fichiers .woff2 contiennent une empreinte, on peut les garder un an.
+/fonts/*.woff2
+  Cache-Control: public, max-age=31536000, immutable

@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="fr" data-style="laiton" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Analysé — Analyseur de coups basé sur Stockfish</title>
+  <meta name="description" content="Analysez vos parties d'échecs avec Stockfish : précision, gaffes, points faibles, conseils et montages vidéo.">
+  <meta name="color-scheme" content="dark light">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#0E1116">
+  <script src="js/boot-theme.js"></script>
+
+  <link rel="stylesheet" href="fonts/laiton.css">
+
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/screens.css">
+  <link rel="stylesheet" href="css/pages.css">
+  <link rel="modulepreload" href="vendor/chess.js">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+
+  <header class="topbar">
+    <a class="brand" href="#/accueil" aria-label="Analysé, accueil">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M16 3l3 4h-6l3-4zM11 9h10l-1.5 9h-7L11 9zm1.5 11h7l2.5 6h-12l2.5-6zM8 27h16v2H8z" />
+      </svg>
+      <span class="brand-name">Analysé</span>
+    </a>
+    <nav class="nav" aria-label="Navigation principale">
+      <a href="#/accueil" data-route="accueil">Accueil</a>
+      <a href="#/analyse" data-route="analyse">Analyse</a>
+      <a href="#/defi" data-route="defi">À vous de jouer</a>
+      <a href="#/stats" data-route="stats">Statistiques</a>
+      <a href="#/coach" data-route="coach">Coach</a>
+      <a href="#/profil" data-route="profil">Profil</a>
+      <a href="#/entrainement" data-route="entrainement">Entraînement</a>
+      <a href="#/video" data-route="video">Vidéo</a>
+    </nav>
+    <div class="topbar-actions">
+      <span class="engine-status" id="engine-status" role="status" aria-live="polite">Moteur : en veille</span>
+      <button class="icon-btn" id="theme-toggle" type="button" aria-label="Thème sombre" aria-pressed="true" title="Clair / sombre">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg>
+      </button>
+      <button class="icon-btn" id="settings-open" type="button" aria-haspopup="dialog" aria-label="Réglages" title="Réglages">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm9 4-2.1-.7-.5-1.3 1-2-1.4-1.4-2 1-1.3-.5L14 3h-4l-.7 2.1-1.3.5-2-1L4.6 6l1 2-.5 1.3L3 10v4l2.1.7.5 1.3-1 2L6 19.4l2-1 1.3.5L10 21h4l.7-2.1 1.3-.5 2 1 1.4-1.4-1-2 .5-1.3L21 14z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <!-- ═══════════════ Écran : Accueil / Import ═══════════════ -->
+    <section class="screen screen-home" data-screen="accueil" aria-labelledby="home-title">
+      <div class="home-copy">
+        <p class="eyebrow">Analyseur de coups basé sur Stockfish</p>
+        <h1 id="home-title" class="display">Comprenez chaque coup de votre partie.</h1>
+        <p class="lede">Collez une partie ou entrez votre pseudo : Stockfish&nbsp;19 repère vos gaffes, vos coups brillants et vos points faibles. Le calcul se fait sur votre appareil.</p>
+
+        <div class="card import-card">
+          <div class="tabs" role="tablist" aria-label="Source de la partie">
+            <button role="tab" aria-selected="true" aria-controls="tab-pgn" id="t-pgn">PGN</button>
+            <button role="tab" aria-selected="false" aria-controls="tab-chesscom" id="t-chesscom" tabindex="-1">Chess.com</button>
+            <button role="tab" aria-selected="false" aria-controls="tab-lichess" id="t-lichess" tabindex="-1">Lichess</button>
+          </div>
+
+          <div class="tab-panel" role="tabpanel" id="tab-pgn" aria-labelledby="t-pgn">
+            <label class="dropzone" id="dropzone">
+              <textarea id="pgn-input" rows="6" spellcheck="false"
+                placeholder="Collez votre PGN ici… ou déposez un fichier .pgn"></textarea>
+              <input type="file" id="pgn-file" accept=".pgn,text/plain" hidden>
+            </label>
+            <div class="row">
+              <button class="btn btn-ghost" type="button" id="pgn-browse">Choisir un fichier</button>
+              <button class="btn btn-ghost" type="button" id="pgn-sample">Partie d'exemple</button>
+              <span class="spacer"></span>
+              <button class="btn btn-primary" type="button" id="pgn-analyse">Analyser</button>
+            </div>
+          </div>
+
+          <div class="tab-panel" role="tabpanel" id="tab-chesscom" aria-labelledby="t-chesscom" hidden>
+            <form class="row" id="chesscom-form">
+              <input class="input" name="user" placeholder="Pseudo Chess.com" autocomplete="off" required maxlength="40" pattern="[A-Za-z0-9_\-]{2,40}">
+              <button class="btn btn-primary" type="submit">Charger mes parties</button>
+            </form>
+            <p class="hint">Lecture seule des parties publiques, sans mot de passe.</p>
+            <ul class="game-list" id="chesscom-games" aria-live="polite"></ul>
+          </div>
+
+          <div class="tab-panel" role="tabpanel" id="tab-lichess" aria-labelledby="t-lichess" hidden>
+            <form class="row" id="lichess-form">
+              <input class="input" name="user" placeholder="Pseudo Lichess" autocomplete="off" required maxlength="30" pattern="[A-Za-z0-9_\-]{2,30}">
+              <button class="btn btn-primary" type="submit">Charger mes parties</button>
+            </form>
+            <p class="hint">Lecture seule des parties publiques, sans mot de passe.</p>
+            <ul class="game-list" id="lichess-games" aria-live="polite"></ul>
+          </div>
+        </div>
+
+        <div class="recent" id="recent" hidden>
+          <h3 class="card-title">Parties récentes</h3>
+          <ul class="game-list" id="recent-list"></ul>
+        </div>
+      </div>
+
+      <div class="home-hero" aria-hidden="true">
+        <canvas id="hero-canvas"></canvas>
+        <div class="hero-fallback"></div>
+      </div>
+    </section>
+
+    <!-- ═══════════════ Écran : Analyse ═══════════════ -->
+    <section class="screen screen-analysis" data-screen="analyse" aria-label="Analyse de la partie" hidden>
+      <div class="empty-state" id="analysis-empty">
+        <h2 class="display">Aucune partie chargée</h2>
+        <p>Importez une partie depuis l'accueil pour commencer.</p>
+        <a class="btn btn-primary" href="#/accueil">Importer une partie</a>
+      </div>
+
+      <div class="analysis-layout" id="analysis-layout" hidden>
+        <div class="player-strip player-top" id="player-top"></div>
+        <div class="board-zone">
+          <div class="evalbar" id="evalbar" role="meter" aria-label="Évaluation" aria-valuemin="0" aria-valuemax="100">
+            <div class="evalbar-fill"></div>
+            <span class="evalbar-label"></span>
+          </div>
+          <div class="board-wrap" id="board-wrap">
+            <div class="board-reaction" id="board-reaction" aria-hidden="true"></div>
+            <div class="board" id="board"></div>
+            <div class="progress-overlay" id="progress" hidden>
+              <div class="progress-card">
+                <p class="progress-title">Analyse en cours…</p>
+                <div class="progress-bar"><div class="progress-fill"></div></div>
+                <p class="progress-detail"></p>
+                <button class="btn btn-ghost" type="button" id="analysis-cancel">Annuler</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="player-strip player-bottom" id="player-bottom"></div>
+
+        <div class="board-controls" role="toolbar" aria-label="Navigation dans la partie">
+          <button class="icon-btn" data-nav="start" aria-label="Début" title="Début (↑)">⏮</button>
+          <button class="icon-btn" data-nav="prev" aria-label="Coup précédent" title="Précédent (←)">◀</button>
+          <button class="icon-btn" data-nav="play" aria-label="Lecture" title="Lecture (Espace)">▶</button>
+          <button class="icon-btn" data-nav="next" aria-label="Coup suivant" title="Suivant (→)">▶▶</button>
+          <button class="icon-btn" data-nav="end" aria-label="Fin" title="Fin (↓)">⏭</button>
+          <span class="spacer"></span>
+          <button class="icon-btn" data-nav="flip" aria-label="Retourner l'échiquier" title="Retourner (F)">⇅</button>
+          <button class="icon-btn" id="share-btn" type="button" aria-label="Copier un lien de partage" title="Partager">🔗</button>
+        </div>
+
+        <div class="evalgraph card" id="evalgraph" aria-label="Graphique d'évaluation"></div>
+
+        <aside class="side-panel">
+          <div class="card summary" id="summary"></div>
+          <div class="card move-insight" id="move-insight" aria-live="polite"></div>
+          <div class="card movelist-card">
+            <h3 class="card-title">Coups</h3>
+            <ol class="movelist" id="movelist"></ol>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ═══════════════ Écrans générés par le JavaScript ═══════════════ -->
+    <section class="screen" data-screen="stats" aria-label="Statistiques" hidden><div id="stats-root"></div></section>
+    <section class="screen" data-screen="coach" aria-label="Coach" hidden><div id="coach-root"></div></section>
+    <section class="screen" data-screen="profil" aria-label="Profil" hidden><div id="profile-root"></div></section>
+    <section class="screen" data-screen="entrainement" aria-label="Entraînement" hidden><div id="training-root"></div></section>
+    <section class="screen" data-screen="video" aria-label="Montage vidéo" hidden><div id="video-root"></div></section>
+    <section class="screen" data-screen="defi" aria-label="À vous de jouer" hidden><div id="challenge-root"></div></section>
+
+    <!-- ═══════════════ Écran : À propos et licences ═══════════════ -->
+    <section class="screen about" data-screen="apropos" aria-labelledby="about-title" hidden>
+      <h1 id="about-title" class="display">À propos et licences</h1>
+      <p class="lede">Analysé est un logiciel libre sous licence <strong>GNU GPL v3</strong>. Les parties sont analysées par
+        <strong>Stockfish&nbsp;19</strong>, un moteur d'échecs libre, directement sur votre appareil : aucune partie n'est envoyée à un serveur.</p>
+
+      <h2 class="display">Code source</h2>
+      <p>Le code source complet de ce site est disponible ici :
+        <a href="[URL-DU-DEPOT]" rel="noopener noreferrer" target="_blank">[URL-DU-DEPOT]</a>.
+        Vous pouvez le lire, le modifier et le partager selon les termes de la GPL v3.</p>
+
+      <h2 class="display">Composants utilisés</h2>
+      <table class="table">
+        <thead><tr><th>Composant</th><th>Licence</th><th>Code source</th></tr></thead>
+        <tbody>
+          <tr><td>Stockfish 19, via Stockfish.js (Chess.com, LLC), fichiers non modifiés</td><td>GPL v3</td>
+            <td><a href="https://github.com/nmrugg/Stockfish.js/tree/v19.0.1" rel="noopener noreferrer" target="_blank">Stockfish.js v19.0.1</a> ·
+                <a href="https://github.com/official-stockfish/Stockfish/releases/tag/sf_19" rel="noopener noreferrer" target="_blank">Stockfish sf_19</a></td></tr>
+          <tr><td>chess.js</td><td>BSD 2 clauses</td><td><a href="https://github.com/jhlywa/chess.js" rel="noopener noreferrer" target="_blank">github.com/jhlywa/chess.js</a></td></tr>
+          <tr><td>Three.js</td><td>MIT</td><td><a href="https://github.com/mrdoob/three.js" rel="noopener noreferrer" target="_blank">github.com/mrdoob/three.js</a></td></tr>
+          <tr><td>Base d'ouvertures (Lichess)</td><td>CC0</td><td><a href="https://github.com/lichess-org/chess-openings" rel="noopener noreferrer" target="_blank">github.com/lichess-org/chess-openings</a></td></tr>
+          <tr><td>Pièces d'échecs de Colin M.L. Burnett, utilisées selon la GPL v3</td><td>GPL v2+</td><td><a href="https://github.com/lichess-org/lila" rel="noopener noreferrer" target="_blank">github.com/lichess-org/lila</a></td></tr>
+          <tr><td>Polices (Fraunces, IBM Plex, Sora, Lato…)</td><td>SIL OFL 1.1</td><td><a href="https://fonts.google.com" rel="noopener noreferrer" target="_blank">fonts.google.com</a></td></tr>
+        </tbody>
+      </table>
+      <p class="hint">Les textes de licence complets accompagnent le code source (fichiers <code>LICENSE</code> et <code>CREDITS.md</code>).
+        Analysé n'est ni affilié à, ni approuvé par Chess.com, Lichess ou l'équipe Stockfish.</p>
+    </section>
+
+    <!-- ═══════════════ Écran : Confidentialité ═══════════════ -->
+    <section class="screen about" data-screen="confidentialite" aria-labelledby="privacy-title" hidden>
+      <h1 id="privacy-title" class="display">Confidentialité</h1>
+      <p>Analysé ne pose aucun cookie et n'utilise aucun traceur ni outil de mesure d'audience.</p>
+      <p>Vos parties sont analysées dans votre navigateur par Stockfish : elles ne sont pas envoyées à l'auteur du site.</p>
+      <p>Votre historique, votre paquet d'entraînement et vos réglages sont enregistrés uniquement sur votre appareil
+        (localStorage et IndexedDB), pour que l'application fonctionne. Vous pouvez les effacer à tout moment depuis les réglages de votre navigateur.</p>
+      <p>Si vous importez des parties, le pseudo que vous saisissez est envoyé directement par votre navigateur à Chess.com ou à Lichess,
+        qui appliquent leur propre politique de confidentialité.</p>
+      <p>Aucune donnée n'est vendue ni transmise à d'autres tiers.</p>
+      <h2 class="display">Hébergeur et contact</h2>
+      <p>Le site est hébergé par <span>[HEBERGEUR]</span>, qui voit votre adresse IP lors de la connexion et peut la conserver
+        dans ses journaux techniques. L'auteur n'y a pas accès de façon nominative.</p>
+      <p>Pour toute question : <span>[CONTACT]</span>.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>Analyse par Stockfish 19 · logiciel libre (GPL v3)</span>
+    <a href="#/apropos">Licences et crédits</a>
+    <a href="#/confidentialite">Confidentialité</a>
+    <button class="link-btn" id="install-btn" type="button" hidden>Installer l'application</button>
+  </footer>
+
+  <!-- ═══════════════ Réglages ═══════════════ -->
+  <dialog class="settings" id="settings" aria-labelledby="settings-title">
+    <form method="dialog">
+      <h2 id="settings-title" class="display">Réglages</h2>
+
+      <fieldset>
+        <legend>Direction artistique</legend>
+        <div class="style-picker">
+          <label class="style-swatch" data-swatch="laiton">
+            <input type="radio" name="style" value="laiton">
+            <span class="swatch-colors"><i></i><i></i><i></i></span>
+            <strong>Ardoise &amp; Laiton</strong><small>Feutré, laiton patiné</small>
+          </label>
+          <label class="style-swatch" data-swatch="aurore">
+            <input type="radio" name="style" value="aurore">
+            <span class="swatch-colors"><i></i><i></i><i></i></span>
+            <strong>Aurore Nocturne</strong><small>Nuit, lueurs, verre</small>
+          </label>
+          <label class="style-swatch" data-swatch="papier">
+            <input type="radio" name="style" value="papier">
+            <span class="swatch-colors"><i></i><i></i><i></i></span>
+            <strong>Papier de Tournoi</strong><small>Encre, crème, vermillon</small>
+          </label>
+          <label class="style-swatch" data-swatch="bordeaux">
+            <input type="radio" name="style" value="bordeaux">
+            <span class="swatch-colors"><i></i><i></i><i></i></span>
+            <strong>Bordeaux &amp; Perle</strong><small>Salon de jeu, vin profond</small>
+          </label>
+          <label class="style-swatch" data-swatch="ocean">
+            <input type="radio" name="style" value="ocean">
+            <span class="swatch-colors"><i></i><i></i><i></i></span>
+            <strong>Océan &amp; Corail</strong><small>Marine de nuit, corail vif</small>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Couleurs de l'échiquier</legend>
+        <div class="board-picker" id="board-picker"></div>
+        <div class="row board-custom" id="board-custom" hidden>
+          <label class="field-inline">Cases claires <input type="color" name="boardLight" value="#F0D9B5"></label>
+          <label class="field-inline">Cases sombres <input type="color" name="boardDark" value="#B58863"></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Profondeur d'analyse</legend>
+        <div class="segmented">
+          <label><input type="radio" name="depth" value="express"><span>Express</span></label>
+          <label><input type="radio" name="depth" value="fast"><span>Rapide</span></label>
+          <label><input type="radio" name="depth" value="standard"><span>Standard</span></label>
+          <label><input type="radio" name="depth" value="deep"><span>Profonde</span></label>
+        </div>
+        <p class="hint">Express ≈ 10 s par partie (une seule ligne, sans « coup unique ») · Rapide ≈ 30 s · Profonde : plus fiable, plus lent.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Notifications</legend>
+        <label class="check"><input type="checkbox" name="notify"> Me prévenir quand une analyse se termine (si l'onglet est en arrière-plan)</label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Mes données</legend>
+        <p class="hint">Tout reste sur cet appareil : historique, paquet d'entraînement, cache d'analyses et réglages.</p>
+        <button class="btn btn-ghost" type="button" id="wipe-data">Effacer toutes mes données</button>
+      </fieldset>
+
+      <div class="row">
+        <span class="spacer"></span>
+        <button class="btn btn-primary" value="close">Fermer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toasts" id="toasts"></div>
+</body>
+</html>
