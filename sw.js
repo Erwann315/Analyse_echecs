@@ -16,7 +16,9 @@ const CACHE = `analyse-${self.SW_VERSION ?? "dev"}`;
 const PRECACHE = self.SW_PRECACHE ?? [];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()));
+  // cache: "reload" : on télécharge la version publiée, jamais une ancienne gardée par le cache HTTP du navigateur.
+  const fresh = PRECACHE.map((url) => new Request(url, { cache: "reload" }));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(fresh)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {

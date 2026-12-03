@@ -151,7 +151,9 @@ export async function analyzeGame(game, { depthKey = "standard", signal, onProgr
         // Une position RÉPÉTÉE peut mener à la nulle : son éval dépend de l'historique,
         // le cache (indexé sur la seule position) ne s'applique donc pas.
         // Le cache vit dans le navigateur : on le traite comme NON FIABLE (un script tiers a pu y écrire n'importe quoi).
-        let lines = repeated ? null : cleanLines(await cacheGet(key));
+        // Idem près de la règle des 50 coups : l'éval dépend du compteur, absent de la clé (sinon un lien piégé empoisonne le cache).
+        const noCache = repeated || Number(fen.split(" ")[4]) >= 50;
+        let lines = noCache ? null : cleanLines(await cacheGet(key));
         aborted(); // l'annulation a pu arriver pendant la lecture du cache
         if (!lines) {
           // On transmet l'historique des coups : Stockfish voit ainsi les répétitions.
@@ -159,7 +161,7 @@ export async function analyzeGame(game, { depthKey = "standard", signal, onProgr
           const res = await engine.analyse(game.startFen, { moves, depth, multipv, owner: signal });
           lines = toWhitePov(res, fen.split(" ")[1]);
           if (!lines.length && res.bestmove) lines = [{ ev: { cp: 0, mate: null }, pv: [res.bestmove] }];
-          if (!repeated) cachePut(key, lines);
+          if (!noCache) cachePut(key, lines);
         }
         info = { eval: lines[0]?.ev ?? { cp: 0, mate: null }, lines, best: lines[0]?.pv[0] ?? null };
       }

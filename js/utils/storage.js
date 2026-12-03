@@ -69,8 +69,15 @@ function openDb() {
     try {
       const req = indexedDB.open(DB_NAME, DB_VERSION);
       req.onupgradeneeded = () => req.result.createObjectStore(STORE);
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
+      req.onsuccess = () => {
+        // « Effacer mes données » depuis un autre onglet : on libère la base au lieu de bloquer la suppression.
+        req.result.onversionchange = () => {
+          req.result.close();
+          dbPromise = null;
+        };
+        resolve(req.result);
+      };
+      req.onerror = req.onblocked = () => resolve(null); // sans cache plutôt que figé
     } catch {
       resolve(null);
     }

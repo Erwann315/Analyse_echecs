@@ -8,6 +8,7 @@
 import { winPercent, winFor } from "../core/evaluation.js";
 import { epd } from "../core/openings.js";
 import { readJson, isObj, str, num, oneOf, isUci, looksLikeFen } from "../utils/validate.js";
+import { validateFen } from "../../vendor/chess.js";
 
 const KEY = "analyse:deck";
 const DAY = 86_400_000;
@@ -31,7 +32,7 @@ const CATS = ["mistake", "blunder", "inaccuracy"];
 
 /** Carte relue du stockage → carte propre, ou null si elle est invalide (donnée non fiable). */
 function cleanCard(c) {
-  if (!isObj(c) || !looksLikeFen(c.fen)) return null;
+  if (!isObj(c) || !looksLikeFen(c.fen) || !validateFen(c.fen).ok) return null; // position jouable, pas seulement bien formée
   const solutions = Array.isArray(c.solutions) ? c.solutions.filter(isUci).slice(0, 4) : [];
   if (!solutions.length) return null;
   return {

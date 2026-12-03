@@ -49,9 +49,9 @@ export function initHome(onGame, onProfile) {
   $("#pgn-analyse").addEventListener("click", () => {
     const text = input.value.trim();
     if (!text) return toast("Collez d'abord une partie au format PGN.", { kind: "error" });
-    const { games, errors } = parseMany(text);
+    const { games, errors, total } = parseMany(text);
     if (!games.length) return toast(errors[0] || "PGN illisible.", { kind: "error" });
-    if (games.length > 1) toast(`${games.length} parties trouvées : analyse de la première.`);
+    if (total > 1) toast(`${total} parties trouvées : analyse de la première lisible.`);
     onGame(games[0].pgn, "pgn");
   });
 

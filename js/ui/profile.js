@@ -121,7 +121,7 @@ function render(state) {
       h("ul", { class: "game-list tall" }, p.games.map((g) =>
         h("li", {}, h("button", { class: "game-item", type: "button", onClick: () => onOpenGame(g.pgn, p.platform, g.color) },
           h("span", { class: "res", dataset: { r: g.result } }),
-          h("span", {}, h("span", { class: "players" }, `${g.white} (${g.whiteElo ?? "?"}) – ${g.black} (${g.blackElo ?? "?"})`), h("br"), h("span", { class: "meta" }, `${dateFmt(g.date)} · ${TIME_CLASS_FR[g.timeClass] ?? g.timeClass}`)),
+          h("span", {}, h("span", { class: "players" }, `${g.white} (${g.whiteElo ?? "?"}) – ${g.black} (${g.blackElo ?? "?"})`), h("br"), h("span", { class: "meta" }, `${dateFmt(g.date)} · ${Object.hasOwn(TIME_CLASS_FR, g.timeClass) ? TIME_CLASS_FR[g.timeClass] : g.timeClass}`)),
           h("span", { class: "meta" }, "Analyser"),
         )),
       )),

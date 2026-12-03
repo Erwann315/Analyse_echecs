@@ -9,6 +9,11 @@ import { lookup } from "../utils/validate.js";
 
 const USER_RE = /^[A-Za-z0-9_-]{2,30}$/;
 
+/** Réponse de l'API = donnée non fiable : nom court et texte, classement entier plausible. */
+const playerName = (p) =>
+  typeof p?.user?.name === "string" ? p.user.name.slice(0, 40) : Number.isInteger(p?.aiLevel) ? `Stockfish niv. ${p.aiLevel}` : "?";
+const rating = (p) => (Number.isInteger(p?.rating) && p.rating > 0 && p.rating < 4000 ? p.rating : null);
+
 /** @returns {Promise<import("./chesscom.js").RemoteGame[]>} */
 export async function fetchLichessGames(username, { limit = 50, signal } = {}) {
   const user = username.trim();
@@ -48,14 +53,14 @@ export async function fetchLichessGames(username, { limit = 50, signal } = {}) {
     games.push({
       pgn: g.pgn,
       color: isWhite ? "w" : "b",
-      myRating: (isWhite ? w : b)?.rating ?? null,
+      myRating: rating(isWhite ? w : b),
       termination: lookup(LICHESS_STATUS, g.status),
-      white: w?.user?.name ?? (w?.aiLevel ? `Stockfish niv. ${w.aiLevel}` : "?"),
-      black: b?.user?.name ?? (b?.aiLevel ? `Stockfish niv. ${b.aiLevel}` : "?"),
-      whiteElo: w?.rating ?? null,
-      blackElo: b?.rating ?? null,
+      white: playerName(w),
+      black: playerName(b),
+      whiteElo: rating(w),
+      blackElo: rating(b),
       result: !g.winner ? "draw" : g.winner === myColor ? "win" : "loss",
-      timeClass: g.speed ?? "",
+      timeClass: typeof g.speed === "string" ? g.speed.slice(0, 20) : "",
       date: new Date(Number.isFinite(g.createdAt) && g.createdAt > 0 && g.createdAt < 4.1e12 ? g.createdAt : 0),
       url: `https://lichess.org/${g.id}`,
       platformAccuracy: null,

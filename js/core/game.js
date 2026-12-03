@@ -70,6 +70,34 @@ function incrementOf(headers) {
 }
 
 /**
+ * chess.js accepte des positions que Stockfish refuse (il plante alors) : plus de 16 pièces ou 8 pions
+ * dans un camp, ou le roi du camp qui n'a PAS le trait en échec (on pourrait le capturer).
+ */
+export function engineCanPlay(fen) {
+  const [board, turn] = fen.split(" ");
+  for (const side of [/[PNBRQK]/g, /[pnbrqk]/g]) {
+    const pieces = board.match(side) || [];
+    if (pieces.length > 16 || pieces.filter((p) => p.toLowerCase() === "p").length > 8) return false;
+  }
+  try {
+    return !new Chess(`${board} ${turn === "w" ? "b" : "w"} - - 0 1`).isCheck();
+  } catch {
+    return false;
+  }
+}
+
+/** En-têtes PGN bornés : un nom de 10 000 caractères ou un Elo « 1e999 » ne doivent pas casser l'affichage. */
+function cleanHeaders(raw) {
+  const out = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (key === "__proto__" || typeof value !== "string") continue;
+    if (/Elo$/.test(key) && !/^\d{1,4}$/.test(value)) continue;
+    out[key] = key !== "FEN" && value.length > 80 ? value.slice(0, 79) + "…" : value; // une FEN ne se coupe pas
+  }
+  return out;
+}
+
+/**
  * Parse UNE partie PGN.
  * @param {string} pgn
  * @param {string} [source]
@@ -79,14 +107,16 @@ export function parseGame(pgn, source = "pgn") {
   // Limites anti-blocage : lire 4 000 demi-coups gèle l'onglet ~3,5 s, et les analyser prendrait une demi-heure.
   // La plus longue partie de tournoi connue fait 538 demi-coups : 600 est largement suffisant.
   if (pgn.length > MAX_GAME_CHARS) throw new Error("Partie trop volumineuse (80 000 caractères maximum).");
+  // Comptage rapide AVANT la lecture complète (coûteuse) : 14 000 coups légaux tiennent en 80 000 caractères.
+  if ((pgn.match(/\d+\.(?!\.)/g) || []).length > 1000) throw new Error(`Partie trop longue (${MAX_PLIES} demi-coups maximum).`);
   const chess = new Chess();
   try {
     chess.loadPgn(pgn, { strict: false });
-  } catch (e) {
-    throw new Error("PGN illisible : " + (e?.message || "format inconnu"));
+  } catch {
+    throw new Error("PGN illisible : vérifiez le texte collé (en-têtes entre crochets, puis les coups).");
   }
 
-  const headers = { ...chess.getHeaders() };
+  const headers = cleanHeaders(chess.getHeaders());
   const history = chess.history({ verbose: true });
   if (!history.length) throw new Error("La partie ne contient aucun coup.");
   if (history.length > MAX_PLIES) throw new Error(`Partie trop longue (${MAX_PLIES} demi-coups maximum).`);
@@ -127,6 +157,7 @@ export function parseGame(pgn, source = "pgn") {
 
   // Numérotation correcte même si la partie commence par un coup noir.
   const startFen = history[0].before;
+  if (!engineCanPlay(startFen)) throw new Error("Position de départ impossible (trop de pièces, ou roi en prise) : Stockfish ne peut pas l'analyser.");
   const startFull = Number(startFen.split(" ")[5]) || 1;
   const offset = history[0].color === "b" ? 1 : 0;
   for (const p of plies) p.moveNumber = startFull + Math.floor((p.index + offset) / 2);
@@ -146,15 +177,17 @@ export function parseMany(text, source = "pgn") {
   const games = [];
   const errors = [];
   if (text.length > MAX_PGN_BYTES) return { games, errors: ["Texte trop volumineux (max 2 Mo)."] };
-  // Au plus 200 parties lues : on n'en analyse qu'une, inutile de tout lire.
-  for (const chunk of splitPgn(text).slice(0, 200)) {
+  // On n'analyse qu'une partie : on s'arrête à la première valide (un fichier piégé ne gèle pas l'onglet).
+  const chunks = splitPgn(text);
+  for (const chunk of chunks.slice(0, 200)) {
     try {
       games.push(parseGame(chunk, source));
+      break;
     } catch (e) {
       errors.push(e.message);
     }
   }
-  return { games, errors };
+  return { games, errors, total: chunks.length };
 }
 
 /** Hash FNV-1a 32 bits : identifiant stable et court pour une partie. */

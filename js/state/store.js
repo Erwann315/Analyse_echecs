@@ -37,7 +37,14 @@ export const store = {
     if (!changed.length) return;
     state = Object.freeze({ ...state, ...patch });
     if (changed.includes("settings")) saveSettings(state.settings);
-    for (const fn of listeners) fn(state, changed);
+    // Un écran qui plante ne doit pas empêcher les autres d'être prévenus.
+    for (const fn of listeners) {
+      try {
+        fn(state, changed);
+      } catch (e) {
+        console.error(e);
+      }
+    }
   },
 
   /** Raccourci pour modifier un seul réglage. */

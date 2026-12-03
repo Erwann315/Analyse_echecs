@@ -12,7 +12,7 @@ import { buildTimeline, frameAt } from "../js/video/timeline.js";
 import { pickMoments } from "../js/training/moments.js";
 import { review, loadDeck } from "../js/training/deck.js";
 import { exportAnnotatedPgn } from "../js/core/pgnExport.js";
-import { parseGame, splitPgn, parseMany, formatClock, sanFr, SAMPLE_PGN, MAX_PGN_BYTES } from "../js/core/game.js";
+import { parseGame, splitPgn, parseMany, formatClock, sanFr, SAMPLE_PGN, MAX_PGN_BYTES, engineCanPlay } from "../js/core/game.js";
 import { parseInfo } from "../js/core/engine.js";
 import { isEnPrise } from "../js/core/tactics.js";
 import { epd } from "../js/core/openings.js";
@@ -87,6 +87,27 @@ test("classification : occasion manquée = étiquette, pas catégorie", () => {
 
 /* ───────── game.js ───────── */
 test("PGN d'exemple : 33 demi-coups, joueurs lus", () => { const g = parseGame(SAMPLE_PGN); eq(g.plies.length, 33); eq(g.headers.White, "Paul Morphy"); });
+test("positions que Stockfish refuserait : roi adverse en prise, 17 pièces, 9 pions → refusées avant le moteur", () => {
+  ok(engineCanPlay("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"));
+  ok(!engineCanPlay("4k3/4R3/8/8/8/8/8/4K3 w - - 0 1"), "roi noir en échec alors que les blancs ont le trait");
+  ok(!engineCanPlay("4k3/8/8/8/8/PPPPPPPP/P7/4K3 w - - 0 1"), "9 pions");
+  let refused = false;
+  try { parseGame('[SetUp "1"]\n[FEN "4k3/4R3/8/8/8/8/8/4K3 w - - 0 1"]\n\n1. Kd1 *'); } catch { refused = true; }
+  ok(refused, "le PGN piégé doit être refusé");
+});
+test("fichier piégé : 14 000 coups refusés vite, et la lecture s'arrête à la première partie valide", () => {
+  const huge = Array.from({ length: 3000 }, (_, i) => `${i + 1}. Nf3 Nf6 ${i + 1}... Ng1`).join(" ").slice(0, 79_000);
+  const t0 = performance.now();
+  let refused = false;
+  try { parseGame(huge); } catch { refused = true; }
+  ok(refused && performance.now() - t0 < 200, `refus en ${Math.round(performance.now() - t0)} ms`);
+  const r = parseMany(`${SAMPLE_PGN}\n\n${SAMPLE_PGN}\n\n${SAMPLE_PGN}`);
+  eq(r.games.length, 1); eq(r.total, 3);
+});
+test("en-têtes piégés : nom borné à 80 caractères, Elo absurde ignoré, Elo normal gardé", () => {
+  const g = parseGame(`[White "${"x".repeat(5000)}"]\n[WhiteElo "1e999"]\n[BlackElo "2450"]\n\n1. e4 e5 *`);
+  eq(g.headers.White.length, 80); eq(g.headers.WhiteElo, undefined); eq(g.headers.BlackElo, "2450");
+});
 test("PGN : FEN de départ avec les Noirs au trait, numérotation juste", () => {
   const g = parseGame('[SetUp "1"]\n[FEN "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"]\n\n1... e5 2. Nf3 *');
   eq(g.plies[0].color, "b"); eq(g.plies[0].moveNumber, 1); eq(g.plies[1].moveNumber, 2); eq(g.plies[1].color, "w");
@@ -106,9 +127,10 @@ test("PGN : variantes, NAG et commentaires sont ignorés proprement", () => {
 });
 test("PGN : partie d'un seul coup", () => eq(parseGame("1. e4 *").plies.length, 1));
 test("PGN : texte invalide ou sans coups → erreur claire", () => { throws(() => parseGame("n'importe quoi")); throws(() => parseGame('[Event "x"]\n\n*')); });
-test("PGN : plusieurs parties découpées, une invalide ignorée", () => {
-  const two = '[Event "A"]\n\n1. e4 e5 *\n\n[Event "B"]\n\n1. d4 d5 *\n\n[Event "C"]\n\n1. zz *';
-  eq(splitPgn(two).length, 3); const r = parseMany(two); eq(r.games.length, 2); eq(r.errors.length, 1);
+test("PGN : plusieurs parties découpées, une invalide ignorée, la première lisible retenue", () => {
+  const three = '[Event "C"]\n\n1. zz *\n\n[Event "A"]\n\n1. e4 e5 *\n\n[Event "B"]\n\n1. d4 d5 *';
+  eq(splitPgn(three).length, 3); const r = parseMany(three);
+  eq(r.games.length, 1); eq(r.games[0].headers.Event, "A"); eq(r.errors.length, 1); eq(r.total, 3);
 });
 test("PGN : texte trop volumineux refusé", () => ok(parseMany("a".repeat(MAX_PGN_BYTES + 1)).errors.length === 1));
 test("horloge : 7,3 s → 0:07.3 ; 65 s → 1:05 ; 3725 s → 1:02:05", () => { eq(formatClock(7.3, { tenths: true }), "0:07.3"); eq(formatClock(65), "1:05"); eq(formatClock(3725), "1:02:05"); });
