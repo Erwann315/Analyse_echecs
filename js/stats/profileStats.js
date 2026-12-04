@@ -5,16 +5,17 @@
  */
 
 import { lookup } from "../utils/validate.js";
+import { t } from "../i18n/index.js";
 
 const SCORE = { win: 1, draw: 0.5, loss: 0 };
-export const TIME_CLASS_FR = { bullet: "Bullet", blitz: "Blitz", rapid: "Rapide", daily: "Différé", classical: "Classique", correspondence: "Différé", ultraBullet: "Ultra-bullet" };
+export const TIME_CLASS_FR = { bullet: t("Bullet"), blitz: t("Blitz"), rapid: t("Rapide‖cadence"), daily: t("Différé"), classical: t("Classique‖cadence"), correspondence: t("Différé"), ultraBullet: t("Ultra-bullet") };
 export const TERMINATION_FR = {
-  checkmated: "Mat", resigned: "Abandon", timeout: "Temps", abandoned: "Partie abandonnée",
-  agreed: "Nulle d'un commun accord", repetition: "Répétition", stalemate: "Pat", insufficient: "Matériel insuffisant",
-  "50move": "Règle des 50 coups", timevsinsufficient: "Temps vs matériel insuffisant",
-  aborted: "Partie annulée",
+  checkmated: t("Mat"), resigned: t("Abandon"), timeout: t("Temps"), abandoned: t("Partie abandonnée"),
+  agreed: t("Nulle d'un commun accord"), repetition: t("Répétition"), stalemate: t("Pat"), insufficient: t("Matériel insuffisant"),
+  "50move": t("Règle des 50 coups"), timevsinsufficient: t("Temps vs matériel insuffisant"),
+  aborted: t("Partie annulée"),
   // Fins propres aux variantes de Chess.com : regroupées sous un libellé générique.
-  kingofthehill: "Autre", threecheck: "Autre", bughousepartnerlose: "Autre", lose: "Autre",
+  kingofthehill: t("Autre"), threecheck: t("Autre"), bughousepartnerlose: t("Autre"), lose: t("Autre"),
 };
 
 function tally(list) {
@@ -73,7 +74,7 @@ export function computeProfileStats(games) {
     .sort((a, b) => b.n - a.n)
     .slice(0, 8);
 
-  const hours = [["Nuit (0 h – 6 h)", 0, 6], ["Matin (6 h – 12 h)", 6, 12], ["Après-midi (12 h – 18 h)", 12, 18], ["Soir (18 h – 24 h)", 18, 24]]
+  const hours = [[t("Nuit (0 h – 6 h)"), 0, 6], [t("Matin (6 h – 12 h)"), 6, 12], [t("Après-midi (12 h – 18 h)"), 12, 18], [t("Soir (18 h – 24 h)"), 18, 24]]
     .map(([label, a, b]) => ({ label, ...tally(sorted.filter((g) => g.date.getHours() >= a && g.date.getHours() < b)) }))
     .filter((x) => x.n);
 

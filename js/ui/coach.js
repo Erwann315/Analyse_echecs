@@ -9,6 +9,7 @@ import { estimateElo } from "../stats/eloEstimate.js";
 import { coach } from "../stats/coach.js";
 import { moveLabel } from "../core/game.js";
 import { povSwitch, emptyState, kpi } from "./stats.js";
+import { t } from "../i18n/index.js";
 
 let source = "game"; // "game" | "profile"
 
@@ -35,15 +36,15 @@ function render(state) {
   const hasProfile = Boolean(state.profile?.analyzed?.length);
   if (!hasProfile) source = "game";
   const items = coachItems(state, source);
-  if (!items.length) return mount(root, emptyState("Le Coach attend une partie", "Analysez une partie (ou chargez votre profil Chess.com / Lichess) pour obtenir un diagnostic personnalisé."));
+  if (!items.length) return mount(root, emptyState(t("Le Coach attend une partie"), t("Analysez une partie (ou chargez votre profil Chess.com / Lichess) pour obtenir un diagnostic personnalisé.")));
 
   const { weaknesses, strengths } = coach(items);
   const elo = estimateElo(items.map((it) => it.stats));
   const n = items.length;
 
   const sourceSwitch = hasProfile
-    ? h("div", { class: "segmented", role: "radiogroup", "aria-label": "Source" },
-        ...[["game", "Cette partie"], ["profile", `Mon profil (${state.profile.analyzed.length} parties)`]].map(([v, label]) =>
+    ? h("div", { class: "segmented", role: "radiogroup", "aria-label": t("Source") },
+        ...[["game", t("Cette partie")], ["profile", t("Mon profil ({n} parties)", { n: state.profile.analyzed.length })]].map(([v, label]) =>
           h("label", {}, h("input", { type: "radio", name: "coach-src", value: v, checked: source === v, onChange: () => { source = v; render(store.get()); } }), h("span", {}, label)),
         ),
       )
@@ -52,29 +53,29 @@ function render(state) {
   mount(root,
     h("header", { class: "screen-head" },
       h("div", {},
-        h("h1", { class: "display" }, n > 1 ? `Diagnostic sur ${n} parties` : `Diagnostic : ${items[0].stats.name}`),
+        h("h1", { class: "display" }, n > 1 ? t("Diagnostic sur {n} parties", { n }) : t("Diagnostic : {name}", { name: items[0].stats.name })),
       ),
       h("div", { class: "row" }, sourceSwitch, source === "game" ? povSwitch(state) : null),
     ),
     h("div", { class: "kpis" },
-      kpi("Elo estimé", elo ? `${elo.value}` : "–", elo ? `${elo.low} – ${elo.high}` : ""),
-      kpi("Fiabilité", elo ? elo.confidence : "–", elo ? `${elo.games} partie${elo.games > 1 ? "s" : ""} · ${elo.basis.join(", ")}` : ""),
-      kpi("Points à travailler", String(weaknesses.length)),
-      kpi("Points forts", String(strengths.length)),
+      kpi(t("Elo estimé"), elo ? `${elo.value}` : "–", elo ? `${elo.low} – ${elo.high}` : ""),
+      kpi(t("Fiabilité"), elo ? elo.confidence : "–", elo ? (elo.games > 1 ? t("{n} parties · {basis}", { n: elo.games, basis: elo.basis.join(", ") }) : t("{n} partie · {basis}", { n: elo.games, basis: elo.basis.join(", ") })) : ""),
+      kpi(t("Points à travailler"), String(weaknesses.length)),
+      kpi(t("Points forts"), String(strengths.length)),
     ),
     weaknesses.length
       ? h("div", { class: "coach-grid" }, weaknesses.map((w, k) => insightCard(w, k, items)))
-      : h("div", { class: "card" }, h("h3", { class: "card-title" }, "Rien de net à signaler"), h("p", {}, "Aucune faiblesse ne ressort clairement de ces données. Plus vous analysez de parties, plus le diagnostic est fiable.")),
+      : h("div", { class: "card" }, h("h3", { class: "card-title" }, t("Rien de net à signaler")), h("p", {}, t("Aucune faiblesse ne ressort clairement de ces données. Plus vous analysez de parties, plus le diagnostic est fiable."))),
     strengths.length
       ? h("section", { class: "strengths" },
-          h("h2", { class: "display" }, "Vos points forts"),
+          h("h2", { class: "display" }, t("Vos points forts")),
           h("div", { class: "coach-grid" }, strengths.map((s) => h("div", { class: "card strength" }, h("h3", {}, s.title), h("p", { class: "hint" }, s.detail)))),
         )
       : null,
   );
 }
 
-const SEV = { 3: "Priorité haute", 2: "À travailler", 1: "À surveiller" };
+const SEV = { 3: t("Priorité haute"), 2: t("À travailler"), 1: t("À surveiller") };
 
 function insightCard(w, k, items) {
   const card = h("article", { class: "card insight tilt", dataset: { sev: w.severity }, style: { "--i": k } },
@@ -87,12 +88,12 @@ function insightCard(w, k, items) {
     h("ul", { class: "advice" }, w.advice.map((a) => h("li", {}, a))),
     w.evidence.length
       ? h("div", { class: "evidence" },
-          h("span", { class: "hint" }, "Exemples : "),
+          h("span", { class: "hint" }, t("Exemples :") + " "),
           w.evidence.slice(0, 8).map((e) => {
             const it = items.find((x) => x.gameIndex === e.gameIndex);
             const p = it.game.plies[e.ply];
             return h("button", { class: "chip", type: "button", onClick: () => openEvidence(e, it) },
-              (items.length > 1 ? `P${e.gameIndex + 1} · ` : "") + moveLabel(p));
+              (items.length > 1 ? t("P{n}", { n: e.gameIndex + 1 }) + " · " : "") + moveLabel(p));
           }),
         )
       : null,

@@ -5,6 +5,7 @@
  *  - commentaire : catégorie, meilleur coup, explication tactique
  */
 import { CATEGORIES } from "./classify.js";
+import { t } from "../i18n/index.js";
 
 function evalTag(ev) {
   if (!ev) return "";
@@ -14,7 +15,7 @@ function evalTag(ev) {
 }
 
 /** Échappe les accolades (interdites dans un commentaire PGN). */
-const clean = (t) => String(t).replace(/[{}]/g, "");
+const clean = (text) => String(text).replace(/[{}]/g, "");
 
 /**
  * @param {import("./game.js").GameRecord} game
@@ -35,7 +36,7 @@ export function exportAnnotatedPgn(game, analysis) {
     const parts = [evalTag(pa.evalAfter)];
     if (["inaccuracy", "mistake", "blunder", "brilliant", "great"].includes(pa.category)) {
       parts.push(CATEGORIES[pa.category].label + ".");
-      if (pa.bestSan && pa.bestUci !== p.uci) parts.push(`Meilleur : ${pa.bestSan}.`);
+      if (pa.bestSan && pa.bestUci !== p.uci) parts.push(t("Meilleur : {move}.", { move: pa.bestSan }));
       for (const e of pa.explanations || []) parts.push(e.text);
     }
     const comment = parts.filter(Boolean).join(" ");
@@ -47,7 +48,7 @@ export function exportAnnotatedPgn(game, analysis) {
   const body = tokens.join(" ").replace(/ \n /g, "\n");
   const w = analysis.accuracy.w?.toFixed(1) ?? "–";
   const b = analysis.accuracy.b?.toFixed(1) ?? "–";
-  return `${head}\n\n{ Précision : Blancs ${w} %, Noirs ${b} %. }\n${body}\n`;
+  return `${head}\n\n{ ${t("Précision : Blancs {w} %, Noirs {b} %.", { w, b })} }\n${body}\n`;
 }
 
 /** Déclenche le téléchargement d'un fichier texte généré localement. */

@@ -8,6 +8,7 @@
  *  - L'onglet doit rester VISIBLE : un onglet caché met l'animation en pause.
  */
 import { drawFrame } from "./renderer.js";
+import { t } from "../i18n/index.js";
 
 const MAX_SECONDS = 600; // au-delà, les morceaux enregistrés en mémoire se compteraient en gigaoctets
 const CANDIDATES = [
@@ -51,7 +52,7 @@ function moveSound(actx, dest, capture) {
  */
 export async function recordVideo(scene, { width, height, fps = 30, sound = true, signal, onProgress, preview }) {
   const fmt = pickFormat();
-  if (!fmt) throw new Error("Votre navigateur ne sait pas enregistrer de vidéo (MediaRecorder indisponible).");
+  if (!fmt) throw new Error(t("Votre navigateur ne sait pas enregistrer de vidéo (MediaRecorder indisponible)."));
 
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -73,7 +74,7 @@ export async function recordVideo(scene, { width, height, fps = 30, sound = true
   const stopped = new Promise((r) => (rec.onstop = r));
 
   const duration = scene.timeline.duration;
-  if (duration > MAX_SECONDS) throw new Error("Vidéo trop longue (10 minutes maximum) : réduisez la plage de coups ou la durée par coup.");
+  if (duration > MAX_SECONDS) throw new Error(t("Vidéo trop longue (10 minutes maximum) : réduisez la plage de coups ou la durée par coup."));
   const moveStarts = scene.timeline.segs.filter((s) => s.kind === "move");
   let nextSound = 0;
 
@@ -87,19 +88,19 @@ export async function recordVideo(scene, { width, height, fps = 30, sound = true
       reject(err);
     };
     const tick = () => {
-      if (signal?.aborted) return stopWith(new DOMException("Export annulé", "AbortError"));
+      if (signal?.aborted) return stopWith(new DOMException(t("Export annulé."), "AbortError"));
       // Un onglet caché met l'animation en pause : la vidéo aurait un trou. On arrête proprement.
-      if (document.hidden) return stopWith(new Error("Export interrompu : l'onglet est passé en arrière-plan. Gardez-le visible pendant l'export."));
+      if (document.hidden) return stopWith(new Error(t("Export interrompu : l'onglet est passé en arrière-plan. Gardez-le visible pendant l'export.")));
       try {
-        const t = (performance.now() - t0) / 1000;
-        drawFrame(ctx, Math.min(t, duration), scene);
+        const sec = (performance.now() - t0) / 1000;
+        drawFrame(ctx, Math.min(sec, duration), scene);
         if (pctx) pctx.drawImage(canvas, 0, 0, preview.width, preview.height);
-        while (sound && nextSound < moveStarts.length && moveStarts[nextSound].start <= t) {
+        while (sound && nextSound < moveStarts.length && moveStarts[nextSound].start <= sec) {
           moveSound(actx, dest, Boolean(scene.game.plies[moveStarts[nextSound].ply].captured));
           nextSound++;
         }
-        onProgress?.(Math.min(1, t / duration));
-        if (t >= duration + 0.3) return resolve();
+        onProgress?.(Math.min(1, sec / duration));
+        if (sec >= duration + 0.3) return resolve();
         requestAnimationFrame(tick);
       } catch (e) {
         stopWith(e); // une erreur de dessin ne doit pas laisser l'export figé

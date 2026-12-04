@@ -6,18 +6,19 @@
  */
 
 import { lookup } from "../utils/validate.js";
+import { t } from "../i18n/index.js";
 
 const USER_RE = /^[A-Za-z0-9_-]{2,30}$/;
 
 /** Réponse de l'API = donnée non fiable : nom court et texte, classement entier plausible. */
 const playerName = (p) =>
-  typeof p?.user?.name === "string" ? p.user.name.slice(0, 40) : Number.isInteger(p?.aiLevel) ? `Stockfish niv. ${p.aiLevel}` : "?";
+  typeof p?.user?.name === "string" ? p.user.name.slice(0, 40) : Number.isInteger(p?.aiLevel) ? t("Stockfish niv. {niveau}", { niveau: p.aiLevel }) : "?";
 const rating = (p) => (Number.isInteger(p?.rating) && p.rating > 0 && p.rating < 4000 ? p.rating : null);
 
 /** @returns {Promise<import("./chesscom.js").RemoteGame[]>} */
 export async function fetchLichessGames(username, { limit = 50, signal } = {}) {
   const user = username.trim();
-  if (!USER_RE.test(user)) throw new Error("Pseudo invalide.");
+  if (!USER_RE.test(user)) throw new Error(t("Pseudo invalide."));
 
   const params = new URLSearchParams({
     max: String(limit),
@@ -30,9 +31,9 @@ export async function fetchLichessGames(username, { limit = 50, signal } = {}) {
     headers: { Accept: "application/x-ndjson" }, // en-tête « simple » : pas de preflight
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000),
   });
-  if (res.status === 404) throw new Error("Joueur introuvable sur Lichess.");
-  if (res.status === 429) throw new Error("Lichess limite les requêtes : réessayez dans une minute.");
-  if (!res.ok) throw new Error(`Lichess indisponible (HTTP ${res.status}).`);
+  if (res.status === 404) throw new Error(t("Joueur introuvable sur Lichess."));
+  if (res.status === 429) throw new Error(t("Lichess limite les requêtes : réessayez dans une minute."));
+  if (!res.ok) throw new Error(t("Lichess indisponible (HTTP {status}).", { status: res.status }));
 
   const text = await res.text();
   const lower = user.toLowerCase();

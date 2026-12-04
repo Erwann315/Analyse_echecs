@@ -13,22 +13,34 @@
  * les compte pour repérer les habitudes du joueur.
  */
 import { Chess } from "../../vendor/chess.js";
-import { sanFr, playUci, PIECE_VALUE, PIECE_FR } from "./game.js";
+import { sanLocal, playUci, PIECE_VALUE } from "./game.js";
+import { t } from "../i18n/index.js";
 
 // Ici le roi « vaut » plus que tout : un roi qui attaque est l'attaquant le
 // plus cher (il ne peut prendre qu'une pièce non défendue), et une
 // fourchette sur le roi est toujours grave.
 const VALUE = { ...PIECE_VALUE, k: 100 };
-const NAME = PIECE_FR;
-const yourPiece = (t) => `votre ${NAME[t]}`;
+
+/** « votre cavalier »… (groupes nominaux complets : article et genre changent d'une langue à l'autre). */
+export const YOUR_PIECE = { p: t("votre pion"), n: t("votre cavalier"), b: t("votre fou"), r: t("votre tour"), q: t("votre dame"), k: t("votre roi") };
+/** « votre dame d5 »… */
+const YOUR_PIECE_AT = {
+  n: (square) => t("votre cavalier {square}", { square }),
+  b: (square) => t("votre fou {square}", { square }),
+  r: (square) => t("votre tour {square}", { square }),
+  q: (square) => t("votre dame {square}", { square }),
+  k: (square) => t("votre roi {square}", { square }),
+};
+/** « le cavalier adverse »… */
+const THEIR_PIECE = { p: t("le pion adverse"), n: t("le cavalier adverse"), b: t("le fou adverse"), r: t("la tour adverse"), q: t("la dame adverse"), k: t("le roi adverse") };
 
 export const MOTIFS = {
-  hanging: "Pièce laissée en prise",
-  fork: "Fourchette subie",
-  "mate-threat": "Mat autorisé",
-  "material": "Perte de matériel",
-  "missed-capture": "Gain de matériel manqué",
-  "missed-mate": "Mat manqué",
+  hanging: t("Pièce laissée en prise"),
+  fork: t("Fourchette subie"),
+  "mate-threat": t("Mat autorisé"),
+  "material": t("Perte de matériel"),
+  "missed-capture": t("Gain de matériel manqué"),
+  "missed-mate": t("Mat manqué"),
 };
 
 const play = playUci;
@@ -94,7 +106,7 @@ export function explainMove(ply, pa, refutation = [], evalAfter = pa.evalAfter, 
 
   // 1) Mat manqué
   if (pa.tags.includes("mate-missed") && pa.bestSan) {
-    out.push({ motif: "missed-mate", text: `Il y avait un mat forcé, qui commençait par ${sanFr(pa.bestSan)}.` });
+    out.push({ motif: "missed-mate", text: t("Il y avait un mat forcé, qui commençait par {move}.", { move: sanLocal(pa.bestSan) }) });
   }
 
   // 2) Mat autorisé
@@ -102,7 +114,7 @@ export function explainMove(ply, pa, refutation = [], evalAfter = pa.evalAfter, 
   if (mateAgainst) {
     const n = Math.abs(evalAfter.mate);
     const line = sanLine(ply.fenAfter, refutation, Math.min(n * 2 - 1, 7));
-    out.push({ motif: "mate-threat", text: `Ce coup autorise un mat en ${n}${line ? " : " + line : ""}.` });
+    out.push({ motif: "mate-threat", text: line ? t("Ce coup autorise un mat en {n} : {line}.", { n, line }) : t("Ce coup autorise un mat en {n}.", { n }) });
     return out;
   }
 
@@ -120,7 +132,14 @@ export function explainMove(ply, pa, refutation = [], evalAfter = pa.evalAfter, 
     const fairTrade = target && target.square === ply.to && ply.captured && VALUE[ply.captured] >= VALUE[target.type];
     if (target && !fairTrade && netLoss(ply.fenBefore, ply.uci, refutation, 2, me) >= 2) {
       const san = sanLine(ply.fenAfter, [first], 1);
-      out.push({ motif: "hanging", text: `${cap(yourPiece(target.type))} en ${target.square} n'est pas assez protégé${target.type === "q" || target.type === "r" ? "e" : ""} : ${san} le gagne.` });
+      const piece = cap(YOUR_PIECE[target.type]);
+      const feminine = target.type === "q" || target.type === "r";
+      out.push({
+        motif: "hanging",
+        text: feminine
+          ? t("{piece} en {square} n'est pas assez protégée : {move} le gagne.", { piece, square: target.square, move: san })
+          : t("{piece} en {square} n'est pas assez protégé : {move} le gagne.", { piece, square: target.square, move: san }),
+      });
     }
   }
 
@@ -139,8 +158,8 @@ export function explainMove(ply, pa, refutation = [], evalAfter = pa.evalAfter, 
         }
       }
       if (attacked.length >= 2) {
-        const names = attacked.sort((a, b) => VALUE[b.type] - VALUE[a.type]).slice(0, 2).map((p) => `${NAME[p.type]} ${p.square}`);
-        out.push({ motif: "fork", text: `Après ${sanFr(m.san)}, le ${NAME[m.piece]} adverse attaque à la fois votre ${names[0]} et votre ${names[1]} : c'est une fourchette.` });
+        const names = attacked.sort((a, b) => VALUE[b.type] - VALUE[a.type]).slice(0, 2).map((p) => YOUR_PIECE_AT[p.type](p.square));
+        out.push({ motif: "fork", text: t("Après {move}, {attacker} attaque à la fois {first} et {second} : c'est une fourchette.", { move: sanLocal(m.san), attacker: THEIR_PIECE[m.piece], first: names[0], second: names[1] }) });
       }
     }
   }
@@ -150,7 +169,7 @@ export function explainMove(ply, pa, refutation = [], evalAfter = pa.evalAfter, 
   if (!out.length && refutation.length) {
     const lost = netLoss(ply.fenBefore, ply.uci, refutation, 8, me);
     if (lost >= 2) {
-      out.push({ motif: "material", text: `La meilleure suite adverse (${sanLine(ply.fenAfter, refutation, 5)}) vous coûte environ ${lost} points de matériel.` });
+      out.push({ motif: "material", text: t("La meilleure suite adverse ({line}) vous coûte environ {n} points de matériel.", { line: sanLine(ply.fenAfter, refutation, 5), n: lost }) });
     }
   }
 
@@ -161,7 +180,7 @@ export function explainMove(ply, pa, refutation = [], evalAfter = pa.evalAfter, 
     const victim = cb.get(pa.bestUci.slice(2, 4));
     const gain = -netLoss(ply.fenBefore, bestPv[0], bestPv.slice(1), 1, me);
     if (victim && VALUE[victim.type] >= 3 && gain >= 2 && !out.some((o) => o.motif === "missed-mate")) {
-      out.push({ motif: "missed-capture", text: `Vous pouviez gagner ${victim.type === "q" || victim.type === "r" ? "la" : "le"} ${NAME[victim.type]} adverse avec ${sanFr(pa.bestSan)}.` });
+      out.push({ motif: "missed-capture", text: t("Vous pouviez gagner {piece} avec {move}.", { piece: THEIR_PIECE[victim.type], move: sanLocal(pa.bestSan) }) });
     }
   }
 
@@ -186,7 +205,7 @@ function sanLine(fen, pv, max) {
   for (const u of pv.slice(0, max)) {
     const m = play(c, u);
     if (!m) break;
-    out.push(sanFr(m.san));
+    out.push(sanLocal(m.san));
   }
   return out.join(" ");
 }

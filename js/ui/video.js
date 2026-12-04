@@ -8,7 +8,8 @@ import { buildTimeline } from "../video/timeline.js";
 import { recordVideo, pickFormat } from "../video/recorder.js";
 import { emptyState } from "./stats.js";
 import { readJson, sanitizeLike, oneOf, num, str } from "../utils/validate.js";
-import { formatClock } from "../core/game.js";
+import { formatClock, moveLabel } from "../core/game.js";
+import { t } from "../i18n/index.js";
 
 const KEY = "analyse:video";
 const DEFAULTS = {
@@ -19,15 +20,15 @@ const DEFAULTS = {
 };
 
 const PRESETS = {
-  "Analyse complète": {},
-  "Short vertical": { format: "9:16", mode: "key", secondsPerMove: 0.9, graph: false, captionDetail: true, evalBar: "left" },
-  "Sans spoiler": { evalBar: "none", badges: false, arrow: false, captionCategory: false, graph: false },
-  "Partie seule": { evalBar: "none", badges: false, arrow: false, caption: true, captionCategory: false, graph: false, intro: false, outro: false, watermark: "" },
+  [t("Analyse complète")]: {},
+  [t("Short vertical")]: { format: "9:16", mode: "key", secondsPerMove: 0.9, graph: false, captionDetail: true, evalBar: "left" },
+  [t("Sans spoiler")]: { evalBar: "none", badges: false, arrow: false, captionCategory: false, graph: false },
+  [t("Partie seule")]: { evalBar: "none", badges: false, arrow: false, caption: true, captionCategory: false, graph: false, intro: false, outro: false, watermark: "" },
 };
 
 let opts = load();
 let playing = false;
-let t = 0;
+let pos = 0; // temps de lecture, en secondes
 let raf = 0;
 let lastTs = 0;
 let scene = null;
@@ -72,22 +73,22 @@ async function render() {
   const root = $("#video-root");
   const { game, analysis } = store.get();
   stop();
-  if (!game) return mount(root, emptyState("Rien à monter pour l'instant", "Importez et analysez une partie : vous pourrez ensuite en faire une vidéo animée."));
+  if (!game) return mount(root, emptyState(t("Rien à monter pour l'instant"), t("Importez et analysez une partie : vous pourrez ensuite en faire une vidéo animée.")));
   await loadPieceImages();
   await document.fonts?.ready;
 
   const fmt = FORMATS[opts.format];
-  const canvas = h("canvas", { class: "video-canvas", width: fmt.w, height: fmt.h, "aria-label": "Aperçu du montage" });
-  const scrub = h("input", { type: "range", min: 0, max: 1000, value: 0, class: "scrub", "aria-label": "Position dans la vidéo" });
+  const canvas = h("canvas", { class: "video-canvas", width: fmt.w, height: fmt.h, "aria-label": t("Aperçu du montage") });
+  const scrub = h("input", { type: "range", min: 0, max: 1000, value: 0, class: "scrub", "aria-label": t("Position dans la vidéo") });
   const timeLabel = h("span", { class: "num hint" }, "0:00");
-  const playBtn = h("button", { class: "btn btn-ghost", type: "button" }, "▶ Lecture");
+  const playBtn = h("button", { class: "btn btn-ghost", type: "button" }, t("▶ Lecture"));
   const support = pickFormat();
 
   mount(root,
     h("header", { class: "screen-head" },
       h("div", {},
-        h("h1", { class: "display" }, "Votre partie, en film"),
-        !analysis ? h("p", { class: "hint warn" }, "Astuce : attendez la fin de l'analyse pour afficher l'évaluation et les catégories.") : null,
+        h("h1", { class: "display" }, t("Votre partie, en film")),
+        !analysis ? h("p", { class: "hint warn" }, t("Astuce : attendez la fin de l'analyse pour afficher l'évaluation et les catégories.")) : null,
       ),
       h("div", { class: "row" }, Object.keys(PRESETS).map((name) =>
         h("button", { class: "btn btn-ghost", type: "button", onClick: () => { opts = { ...DEFAULTS, title: opts.title, ...PRESETS[name] }; save(); render(); } }, name))),
@@ -98,14 +99,14 @@ async function render() {
         h("div", { class: "row player" }, playBtn, scrub, timeLabel),
         h("div", { class: "card export" },
           h("div", {},
-            h("h3", { class: "card-title" }, "Exporter"),
+            h("h3", { class: "card-title" }, t("Exporter")),
             h("p", { class: "hint" }, support
-              ? `Format de sortie : ${support.ext.toUpperCase()} · ${fmt.w}×${fmt.h} · 30 i/s. L'export se fait en temps réel : gardez cet onglet visible.`
-              : "Votre navigateur ne permet pas l'enregistrement vidéo."),
+              ? t("Format de sortie : {ext} · {w}×{h} · 30 i/s. L'export se fait en temps réel : gardez cet onglet visible.", { ext: support.ext.toUpperCase(), w: fmt.w, h: fmt.h })
+              : t("Votre navigateur ne permet pas l'enregistrement vidéo.")),
           ),
           h("div", { class: "progress-bar", id: "export-bar", hidden: true }, h("div", { class: "progress-fill" })),
           h("div", { class: "row" },
-            h("button", { class: "btn btn-primary", type: "button", id: "export-go", disabled: !support, onClick: () => doExport() }, "🎬 Générer la vidéo"),
+            h("button", { class: "btn btn-primary", type: "button", id: "export-go", disabled: !support, onClick: () => doExport() }, t("🎬 Générer la vidéo")),
             h("span", { id: "export-out" }),
           ),
         ),
@@ -118,26 +119,26 @@ async function render() {
   const ctx = canvas.getContext("2d");
   const total = scene.timeline.duration;
   const paint = () => {
-    drawFrame(ctx, t, scene);
-    scrub.value = String(Math.round((t / total) * 1000));
-    timeLabel.textContent = `${formatClock(t)} / ${formatClock(total)}`;
+    drawFrame(ctx, pos, scene);
+    scrub.value = String(Math.round((pos / total) * 1000));
+    timeLabel.textContent = `${formatClock(pos)} / ${formatClock(total)}`;
   };
-  t = Math.min(t, total);
+  pos = Math.min(pos, total);
   paint();
 
   const loop = (ts) => {
     if (!playing) return;
-    t += (ts - (lastTs || ts)) / 1000;
+    pos += (ts - (lastTs || ts)) / 1000;
     lastTs = ts;
-    if (t >= total) { t = total; setPlaying(false); }
+    if (pos >= total) { pos = total; setPlaying(false); }
     paint();
     raf = requestAnimationFrame(loop);
   };
   const setPlaying = (on) => {
     playing = on;
-    playBtn.textContent = on ? "⏸ Pause" : "▶ Lecture";
+    playBtn.textContent = on ? t("⏸ Pause") : t("▶ Lecture");
     if (on) {
-      if (t >= total) t = 0;
+      if (pos >= total) pos = 0;
       lastTs = 0;
       raf = requestAnimationFrame(loop);
     } else cancelAnimationFrame(raf);
@@ -145,7 +146,7 @@ async function render() {
   playBtn.addEventListener("click", () => setPlaying(!playing));
   scrub.addEventListener("input", () => {
     setPlaying(false);
-    t = (Number(scrub.value) / 1000) * total;
+    pos = (Number(scrub.value) / 1000) * total;
     paint();
   });
 }
@@ -159,38 +160,38 @@ function stop() {
 
 function settingsPanel(game) {
   const n = game.plies.length;
-  const moveOpts = game.plies.map((p, i) => ({ v: i, l: `${p.moveNumber}${p.color === "w" ? "." : "…"} ${p.san}` }));
+  const moveOpts = game.plies.map((p, i) => ({ v: i, l: moveLabel(p) }));
   const groups = [
-    ["Format", [
-      { k: "format", type: "select", label: "Format", choices: Object.entries(FORMATS).map(([v, f]) => ({ v, l: f.label })) },
-      { k: "flipped", type: "check", label: "Vue côté Noirs" },
+    [t("Format"), [
+      { k: "format", type: "select", label: t("Format"), choices: Object.entries(FORMATS).map(([v, f]) => ({ v, l: f.label })) },
+      { k: "flipped", type: "check", label: t("Vue côté Noirs") },
     ]],
-    ["Rythme", [
-      { k: "mode", type: "select", label: "Mode", choices: [{ v: "all", l: "Toute la partie" }, { v: "key", l: "Moments clés (accéléré ailleurs)" }] },
-      { k: "secondsPerMove", type: "range", label: "Secondes par coup", min: 0.3, max: 3, step: 0.1 },
-      { k: "slowOnKey", type: "check", label: "Ralentir sur les coups clés" },
-      { k: "animate", type: "check", label: "Glissement des pièces" },
-      { k: "sound", type: "check", label: "Sons des coups (export)" },
-      { k: "fromPly", type: "select", label: "À partir du coup", choices: moveOpts },
-      { k: "toPly", type: "select", label: "Jusqu'au coup", choices: moveOpts.map((m) => ({ v: m.v + 1, l: m.l })), value: opts.toPly ?? n },
+    [t("Rythme"), [
+      { k: "mode", type: "select", label: t("Mode"), choices: [{ v: "all", l: t("Toute la partie") }, { v: "key", l: t("Moments clés (accéléré ailleurs)") }] },
+      { k: "secondsPerMove", type: "range", label: t("Secondes par coup"), min: 0.3, max: 3, step: 0.1 },
+      { k: "slowOnKey", type: "check", label: t("Ralentir sur les coups clés") },
+      { k: "animate", type: "check", label: t("Glissement des pièces") },
+      { k: "sound", type: "check", label: t("Sons des coups (export)") },
+      { k: "fromPly", type: "select", label: t("À partir du coup"), choices: moveOpts },
+      { k: "toPly", type: "select", label: t("Jusqu'au coup"), choices: moveOpts.map((m) => ({ v: m.v + 1, l: m.l })), value: opts.toPly ?? n },
     ]],
-    ["Évaluation", [
-      { k: "evalBar", type: "select", label: "Barre d'évaluation", choices: [{ v: "left", l: "À gauche" }, { v: "right", l: "À droite" }, { v: "none", l: "Masquée" }] },
-      { k: "evalNumbers", type: "check", label: "Chiffres sur la barre" },
-      { k: "graph", type: "check", label: "Graphique d'évaluation" },
-      { k: "badges", type: "check", label: "Pastilles de catégorie" },
-      { k: "badgesKeyOnly", type: "check", label: "… seulement sur les coups clés" },
-      { k: "arrow", type: "check", label: "Flèche du meilleur coup (erreurs)" },
+    [t("Évaluation"), [
+      { k: "evalBar", type: "select", label: t("Barre d'évaluation"), choices: [{ v: "left", l: t("À gauche") }, { v: "right", l: t("À droite") }, { v: "none", l: t("Masquée") }] },
+      { k: "evalNumbers", type: "check", label: t("Chiffres sur la barre") },
+      { k: "graph", type: "check", label: t("Graphique d'évaluation") },
+      { k: "badges", type: "check", label: t("Pastilles de catégorie") },
+      { k: "badgesKeyOnly", type: "check", label: t("… seulement sur les coups clés") },
+      { k: "arrow", type: "check", label: t("Flèche du meilleur coup (erreurs)") },
     ]],
-    ["Textes", [
-      { k: "banners", type: "check", label: "Bandeaux joueurs + pendules" },
-      { k: "caption", type: "check", label: "Légende du coup" },
-      { k: "captionCategory", type: "check", label: "… avec la catégorie" },
-      { k: "captionDetail", type: "check", label: "… avec l'explication" },
-      { k: "intro", type: "check", label: "Carte titre d'introduction" },
-      { k: "title", type: "text", label: "Titre", placeholder: "Analyse de partie" },
-      { k: "outro", type: "check", label: "Carte de fin (résultat, précision)" },
-      { k: "watermark", type: "text", label: "Filigrane", placeholder: "(aucun)" },
+    [t("Textes"), [
+      { k: "banners", type: "check", label: t("Bandeaux joueurs + pendules") },
+      { k: "caption", type: "check", label: t("Légende du coup") },
+      { k: "captionCategory", type: "check", label: t("… avec la catégorie") },
+      { k: "captionDetail", type: "check", label: t("… avec l'explication") },
+      { k: "intro", type: "check", label: t("Carte titre d'introduction") },
+      { k: "title", type: "text", label: t("Titre"), placeholder: t("Analyse de partie") },
+      { k: "outro", type: "check", label: t("Carte de fin (résultat, précision)") },
+      { k: "watermark", type: "text", label: t("Filigrane"), placeholder: t("(aucun)") },
     ]],
   ];
 
@@ -206,7 +207,7 @@ function settingsPanel(game) {
     if (f.type === "select") return h("label", { class: "field" }, h("span", {}, f.label),
       h("select", { class: "input", id, onChange: (e) => set(isNaN(+e.target.value) ? e.target.value : +e.target.value) },
         f.choices.map((c) => h("option", { value: c.v, selected: String(c.v) === String(val) }, c.l))));
-    if (f.type === "range") return h("label", { class: "field" }, h("span", {}, `${f.label} : `, h("b", { class: "num" }, Number(val).toFixed(1))),
+    if (f.type === "range") return h("label", { class: "field" }, h("span", {}, t("{label} :", { label: f.label }), " ", h("b", { class: "num" }, Number(val).toFixed(1))),
       h("input", { type: "range", id, min: f.min, max: f.max, step: f.step, value: val, onChange: (e) => set(+e.target.value) }));
     return h("label", { class: "field" }, h("span", {}, f.label),
       h("input", { class: "input", id, value: val ?? "", maxlength: 60, placeholder: f.placeholder, onChange: (e) => set(e.target.value) }));
@@ -223,7 +224,7 @@ async function doExport() {
   const bar = $("#export-bar"), fill = $(".progress-fill", bar), btn = $("#export-go"), out = $("#export-out");
   exportCtl = new AbortController();
   bar.hidden = false;
-  btn.textContent = "Annuler l'export";
+  btn.textContent = t("Annuler l'export");
   mount(out);
   stop();
   try {
@@ -235,17 +236,17 @@ async function doExport() {
     if (lastUrl) URL.revokeObjectURL(lastUrl);
     $(".video-result")?.remove();
     const url = (lastUrl = URL.createObjectURL(blob));
-    const name = `analyse-${(scene.game.headers.White || "blancs").replace(/\W+/g, "_")}-${(scene.game.headers.Black || "noirs").replace(/\W+/g, "_")}.${ext}`;
+    const name = `analyse-${(scene.game.headers.White || t("blancs")).replace(/\W+/g, "_")}-${(scene.game.headers.Black || t("noirs")).replace(/\W+/g, "_")}.${ext}`;
     mount(out,
-      h("a", { class: "btn btn-ghost", href: url, download: name }, `⤓ Télécharger (${(blob.size / 1e6).toFixed(1)} Mo)`),
+      h("a", { class: "btn btn-ghost", href: url, download: name }, t("⤓ Télécharger ({taille} Mo)", { taille: (blob.size / 1e6).toFixed(1) })),
     );
     $(".video-stage").append(h("video", { class: "video-result", src: url, controls: true, playsinline: true }));
-    toast("Vidéo prête !");
+    toast(t("Vidéo prête !"));
   } catch (e) {
-    toast(e.name === "AbortError" ? "Export annulé." : e.message || "L'export a échoué.", { kind: e.name === "AbortError" ? "info" : "error" });
+    toast(e.name === "AbortError" ? t("Export annulé.") : e.message || t("L'export a échoué."), { kind: e.name === "AbortError" ? "info" : "error" });
   } finally {
     exportCtl = null;
-    btn.textContent = "🎬 Générer la vidéo";
+    btn.textContent = t("🎬 Générer la vidéo");
     bar.hidden = true;
   }
 }

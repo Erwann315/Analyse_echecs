@@ -5,6 +5,7 @@
  * textContent / createTextNode : un PGN piégé (ex. [White "<img onerror=…>"])
  * s'affiche comme du texte, il ne peut pas s'exécuter.
  */
+import { t, locale } from "../i18n/index.js";
 
 /** Liens autorisés : ancres internes, fichiers de notre propre site, blob: (téléchargements locaux) et https:. */
 function isSafeUrl(v) {
@@ -80,7 +81,7 @@ export function toast(message, { kind = "info", ms = 4200 } = {}) {
 
 /** Date lisible, ou « date inconnue » si la date manque ou est absurde. */
 export function formatDate(d, opts = { day: "numeric", month: "short", year: "numeric" }) {
-  return d instanceof Date && d.getTime() > 0 ? d.toLocaleDateString("fr-FR", opts) : "date inconnue";
+  return d instanceof Date && d.getTime() > 0 ? d.toLocaleDateString(locale, opts) : t("date inconnue");
 }
 
 /** true si l'utilisateur préfère moins d'animations. */

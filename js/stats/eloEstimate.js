@@ -13,6 +13,8 @@
  * Sur N parties, la marge d'erreur se resserre en 1/√N.
  */
 
+import { t } from "../i18n/index.js";
+
 // Points de passage indicatifs précision (style Lichess) → Elo.
 const CURVE = [
   [40, 400], [50, 650], [60, 950], [70, 1300], [78, 1600], [84, 1900], [89, 2200], [93, 2500], [97, 2850],
@@ -40,13 +42,13 @@ export function estimateElo(games) {
 
   const parts = [];
   const accElo = valid.reduce((s, g) => s + eloFromAccuracy(g.accuracy), 0) / valid.length;
-  parts.push({ v: accElo, w: 0.5, label: "précision" });
+  parts.push({ v: accElo, w: 0.5, label: t("précision") });
 
   const perfs = valid.filter((g) => g.opponentRating && g.result).map((g) => g.opponentRating + { win: 400, draw: 0, loss: -400 }[g.result]);
-  if (perfs.length) parts.push({ v: perfs.reduce((a, b) => a + b, 0) / perfs.length, w: 0.25, label: "performance" });
+  if (perfs.length) parts.push({ v: perfs.reduce((a, b) => a + b, 0) / perfs.length, w: 0.25, label: t("performance") });
 
   const ratings = valid.filter((g) => g.rating).map((g) => g.rating);
-  if (ratings.length) parts.push({ v: ratings.reduce((a, b) => a + b, 0) / ratings.length, w: 0.25, label: "classement réel" });
+  if (ratings.length) parts.push({ v: ratings.reduce((a, b) => a + b, 0) / ratings.length, w: 0.25, label: t("classement réel") });
 
   const wsum = parts.reduce((s, p) => s + p.w, 0);
   const value = Math.round(parts.reduce((s, p) => s + p.v * p.w, 0) / wsum / 10) * 10;
@@ -55,7 +57,7 @@ export function estimateElo(games) {
     value,
     low: Math.max(100, value - margin),
     high: value + margin,
-    confidence: valid.length >= 20 ? "bonne" : valid.length >= 5 ? "moyenne" : "faible",
+    confidence: valid.length >= 20 ? t("bonne") : valid.length >= 5 ? t("moyenne") : t("faible"),
     basis: parts.map((p) => p.label),
     games: valid.length,
   };

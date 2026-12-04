@@ -3,6 +3,7 @@
  * de l'application consomme. On s'appuie sur chess.js pour les règles.
  */
 import { Chess } from "../../vendor/chess.js";
+import { t, lang } from "../i18n/index.js";
 
 /** Taille max acceptée pour un PGN collé ou importé (protection anti-gel). */
 export const MAX_PGN_BYTES = 2_000_000; // un fichier .pgn entier (plusieurs parties)
@@ -106,20 +107,20 @@ function cleanHeaders(raw) {
 export function parseGame(pgn, source = "pgn") {
   // Limites anti-blocage : lire 4 000 demi-coups gèle l'onglet ~3,5 s, et les analyser prendrait une demi-heure.
   // La plus longue partie de tournoi connue fait 538 demi-coups : 600 est largement suffisant.
-  if (pgn.length > MAX_GAME_CHARS) throw new Error("Partie trop volumineuse (80 000 caractères maximum).");
+  if (pgn.length > MAX_GAME_CHARS) throw new Error(t("Partie trop volumineuse (80 000 caractères maximum)."));
   // Comptage rapide AVANT la lecture complète (coûteuse) : 14 000 coups légaux tiennent en 80 000 caractères.
-  if ((pgn.match(/\d+\.(?!\.)/g) || []).length > 1000) throw new Error(`Partie trop longue (${MAX_PLIES} demi-coups maximum).`);
+  if ((pgn.match(/\d+\.(?!\.)/g) || []).length > 1000) throw new Error(t("Partie trop longue ({max} demi-coups maximum).", { max: MAX_PLIES }));
   const chess = new Chess();
   try {
     chess.loadPgn(pgn, { strict: false });
   } catch {
-    throw new Error("PGN illisible : vérifiez le texte collé (en-têtes entre crochets, puis les coups).");
+    throw new Error(t("PGN illisible : vérifiez le texte collé (en-têtes entre crochets, puis les coups)."));
   }
 
   const headers = cleanHeaders(chess.getHeaders());
   const history = chess.history({ verbose: true });
-  if (!history.length) throw new Error("La partie ne contient aucun coup.");
-  if (history.length > MAX_PLIES) throw new Error(`Partie trop longue (${MAX_PLIES} demi-coups maximum).`);
+  if (!history.length) throw new Error(t("La partie ne contient aucun coup."));
+  if (history.length > MAX_PLIES) throw new Error(t("Partie trop longue ({max} demi-coups maximum).", { max: MAX_PLIES }));
 
   const clocks = extractClocks(pgn);
   const hasClocks = clocks.length === history.length;
@@ -157,7 +158,7 @@ export function parseGame(pgn, source = "pgn") {
 
   // Numérotation correcte même si la partie commence par un coup noir.
   const startFen = history[0].before;
-  if (!engineCanPlay(startFen)) throw new Error("Position de départ impossible (trop de pièces, ou roi en prise) : Stockfish ne peut pas l'analyser.");
+  if (!engineCanPlay(startFen)) throw new Error(t("Position de départ impossible (trop de pièces, ou roi en prise) : Stockfish ne peut pas l'analyser."));
   const startFull = Number(startFen.split(" ")[5]) || 1;
   const offset = history[0].color === "b" ? 1 : 0;
   for (const p of plies) p.moveNumber = startFull + Math.floor((p.index + offset) / 2);
@@ -176,7 +177,7 @@ export function parseGame(pgn, source = "pgn") {
 export function parseMany(text, source = "pgn") {
   const games = [];
   const errors = [];
-  if (text.length > MAX_PGN_BYTES) return { games, errors: ["Texte trop volumineux (max 2 Mo)."] };
+  if (text.length > MAX_PGN_BYTES) return { games, errors: [t("Texte trop volumineux (max 2 Mo).")] };
   // On n'analyse qu'une partie : on s'arrête à la première valide (un fichier piégé ne gèle pas l'onglet).
   const chunks = splitPgn(text);
   for (const chunk of chunks.slice(0, 200)) {
@@ -240,17 +241,24 @@ export function pvToSan(fen, pv, max = 8) {
 /** Valeur matérielle classique des pièces (le roi ne se « compte » pas). */
 export const PIECE_VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
-/** Libellés français des pièces (pour les textes explicatifs). */
-export const PIECE_FR = { p: "pion", n: "cavalier", b: "fou", r: "tour", q: "dame", k: "roi" };
+/** Noms des pièces dans la langue courante, sans article (pour les textes explicatifs). */
+export const PIECE_NAME = { p: t("pion"), n: t("cavalier"), b: t("fou"), r: t("tour"), q: t("dame"), k: t("roi") };
 
-/** SAN anglaise → SAN française (N→C, B→F, R→T, Q→D, K→R). */
-export function sanFr(san) {
-  return san.replace(/[NBRQK]/g, (c) => ({ N: "C", B: "F", R: "T", Q: "D", K: "R" })[c]);
+/** Lettres des pièces dans la notation des coups, selon la langue (le SAN de chess.js est en anglais). */
+const SAN_LETTERS = {
+  fr: { N: "C", B: "F", R: "T", Q: "D", K: "R" },
+  es: { N: "C", B: "A", R: "T", Q: "D", K: "R" },
+  en: { N: "N", B: "B", R: "R", Q: "Q", K: "K" },
+};
+
+/** SAN anglaise → notation de la langue courante (français : Cf3, Fb5, Td1, Dd8, Rg1 ; espagnol : Cf3, Ab5, Td1, Dd8, Rg1). */
+export function sanLocal(san) {
+  return san.replace(/[NBRQK]/g, (c) => SAN_LETTERS[lang][c]);
 }
 
 /** Libellé d'un demi-coup : « 12. Cf3 » pour les Blancs, « 12… Cf6 » pour les Noirs. */
 export function moveLabel(ply) {
-  return `${ply.moveNumber}${ply.color === "w" ? "." : "…"} ${sanFr(ply.san)}`;
+  return `${ply.moveNumber}${ply.color === "w" ? "." : "…"} ${sanLocal(ply.san)}`;
 }
 
 /**

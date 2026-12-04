@@ -2,6 +2,7 @@
  * Statistiques d'UNE partie, du point de vue d'un joueur (couleur).
  * Fonctions pures : (game, analysis, color) → objet de stats.
  */
+import { t } from "../i18n/index.js";
 
 const GOOD = new Set(["brilliant", "great", "best", "excellent", "book", "forced"]);
 const ERRORS = new Set(["mistake", "blunder"]);
@@ -9,7 +10,7 @@ const ERRORS = new Set(["mistake", "blunder"]);
 const NEVER_LOSS = new Set(["brilliant", "great", "best", "forced", "book"]);
 const STANDOUT = new Set(["brilliant", "great"]);
 
-export const PHASE_FR = { opening: "Ouverture", middlegame: "Milieu de jeu", endgame: "Finale" };
+export const PHASE_FR = { opening: t("Ouverture"), middlegame: t("Milieu de jeu"), endgame: t("Finale") };
 
 /**
  * Phase d'une position, au matériel (méthode inspirée du « Divider » de Lichess) :
@@ -113,7 +114,7 @@ export function computeGameStats(game, analysis, color) {
 
   return {
     color,
-    name: (color === "w" ? game.headers.White : game.headers.Black) || (color === "w" ? "Blancs" : "Noirs"),
+    name: (color === "w" ? game.headers.White : game.headers.Black) || (color === "w" ? t("Blancs") : t("Noirs")),
     rating: Number(color === "w" ? game.headers.WhiteElo : game.headers.BlackElo) || null,
     opponentRating: Number(color === "w" ? game.headers.BlackElo : game.headers.WhiteElo) || null,
     result,

@@ -4,6 +4,7 @@
  * instantanément grâce au cache d'évaluations (IndexedDB).
  */
 import { readJson, isObj, str, num, oneOf } from "./validate.js";
+import { t } from "../i18n/index.js";
 
 const KEY = "analyse:history";
 
@@ -17,8 +18,8 @@ function cleanEntry(x) {
     pgn: x.pgn,
     source: oneOf(x.source, ["pgn", "chesscom", "lichess"], "pgn"),
     pov: oneOf(x.pov, ["w", "b"], "w"),
-    white: str(x.white, 100, "Blancs"),
-    black: str(x.black, 100, "Noirs"),
+    white: str(x.white, 100, t("Blancs")),
+    black: str(x.black, 100, t("Noirs")),
     result: oneOf(x.result, RESULTS, "*"),
     accW: num(x.accW, 0, 100, null),
     accB: num(x.accB, 0, 100, null),
@@ -38,8 +39,8 @@ export function addToHistory(game, analysis, pov) {
     pgn: game.pgn,
     source: game.source,
     pov,
-    white: game.headers.White || "Blancs",
-    black: game.headers.Black || "Noirs",
+    white: game.headers.White || t("Blancs"),
+    black: game.headers.Black || t("Noirs"),
     result: game.headers.Result || "*",
     accW: analysis.accuracy.w,
     accB: analysis.accuracy.b,

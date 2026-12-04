@@ -18,6 +18,7 @@ import { detectBook, epd } from "./openings.js";
 import { pvToSan } from "./game.js";
 import { cacheGet, cachePut } from "../utils/storage.js";
 import { isUci } from "../utils/validate.js";
+import { t } from "../i18n/index.js";
 
 export const DEPTHS = { express: 8, fast: 10, standard: 14, deep: 18 };
 const MULTIPV = 2; // 2 meilleures lignes : nécessaire pour repérer les « coups uniques » et les coups équivalents
@@ -127,14 +128,14 @@ export async function analyzeGame(game, { depthKey = "standard", signal, onProgr
   signal?.addEventListener("abort", abort, { once: true });
 
   try {
-    onProgress?.(0, total, "Chargement du moteur et des ouvertures…");
+    onProgress?.(0, total, t("Chargement du moteur et des ouvertures…"));
     const [{ isBook, opening }] = await Promise.all([detectBook(game.plies), engine.init()]);
 
     /** @type {PositionInfo[]} */
     const positions = [];
     const seen = new Map(); // EPD → nombre d'apparitions (détection des répétitions)
     const aborted = () => {
-      if (signal?.aborted) throw new DOMException("Analyse annulée", "AbortError");
+      if (signal?.aborted) throw new DOMException(t("Analyse annulée"), "AbortError");
     };
     for (let i = 0; i < total; i++) {
       aborted();
@@ -167,7 +168,7 @@ export async function analyzeGame(game, { depthKey = "standard", signal, onProgr
       }
       info.win = winOf(info.eval);
       positions.push(info);
-      onProgress?.(i + 1, total, `Position ${i + 1} / ${total} · profondeur ${depth}`);
+      onProgress?.(i + 1, total, t("Position {i} / {n} · profondeur {d}", { i: i + 1, n: total, d: depth }));
     }
 
     /** @type {PlyAnalysis[]} */

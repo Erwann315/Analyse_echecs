@@ -10,16 +10,18 @@
  */
 
 /** « style » = couleurs propres au style de design choisi (aucun remplacement). */
+import { t } from "../i18n/index.js";
+
 export const BOARD_THEMES = [
-  { id: "style", label: "Selon le style" },
-  { id: "classique", label: "Classique", light: "#F0D9B5", dark: "#B58863" },
-  { id: "vert", label: "Tournoi", light: "#EEEED2", dark: "#769656" },
-  { id: "bleu", label: "Glace", light: "#DEE3E6", dark: "#8CA2AD" },
-  { id: "marine", label: "Marine", light: "#D6DCE8", dark: "#4A5F8A" },
-  { id: "rose", label: "Rose", light: "#F6E3E8", dark: "#C57B8E" },
-  { id: "ardoise", label: "Ardoise", light: "#E0E0E0", dark: "#6F7A87" },
-  { id: "ebene", label: "Ébène & ivoire", light: "#EDE6D6", dark: "#3A3A3A" },
-  { id: "custom", label: "Personnalisé" },
+  { id: "style", label: t("Selon le style") },
+  { id: "classique", label: t("Classique"), light: "#F0D9B5", dark: "#B58863" },
+  { id: "vert", label: t("Tournoi"), light: "#EEEED2", dark: "#769656" },
+  { id: "bleu", label: t("Glace"), light: "#DEE3E6", dark: "#8CA2AD" },
+  { id: "marine", label: t("Marine"), light: "#D6DCE8", dark: "#4A5F8A" },
+  { id: "rose", label: t("Rose"), light: "#F6E3E8", dark: "#C57B8E" },
+  { id: "ardoise", label: t("Ardoise"), light: "#E0E0E0", dark: "#6F7A87" },
+  { id: "ebene", label: t("Ébène & ivoire"), light: "#EDE6D6", dark: "#3A3A3A" },
+  { id: "custom", label: t("Personnalisé") },
 ];
 
 export const HEX = /^#[0-9a-fA-F]{6}$/;

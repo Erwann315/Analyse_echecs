@@ -9,6 +9,7 @@ import { winPercent, winFor } from "../core/evaluation.js";
 import { epd } from "../core/openings.js";
 import { readJson, isObj, str, num, oneOf, isUci, looksLikeFen } from "../utils/validate.js";
 import { validateFen } from "../../vendor/chess.js";
+import { sanLocal } from "../core/game.js";
 
 const KEY = "analyse:deck";
 const DAY = 86_400_000;
@@ -88,7 +89,7 @@ export function addFromAnalysis(game, analysis, color, label = "") {
       played: p.uci,
       category: pa.category,
       hint: pa.explanations?.[0]?.text ?? "",
-      label: `${label ? label + " · " : ""}${p.moveNumber}${p.color === "w" ? "." : "…"} ${p.san}`,
+      label: `${label ? label + " · " : ""}${p.moveNumber}${p.color === "w" ? "." : "…"} ${sanLocal(p.san)}`,
       box: 1,
       due: Date.now(),
     });

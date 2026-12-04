@@ -9,6 +9,7 @@
  * réagissent à ses changements. Cela rend chaque module testable seul.
  */
 import { loadSettings, saveSettings, defaultDepth } from "../utils/storage.js";
+import { t } from "../i18n/index.js";
 
 const DEFAULT_SETTINGS = { style: "laiton", theme: null, depth: defaultDepth(), notify: false, board: "style", boardLight: "#F0D9B5", boardDark: "#B58863" };
 
@@ -23,7 +24,7 @@ let state = Object.freeze({
   pov: "w",          // point de vue des statistiques et du coach : "w" | "b"
   /** Profil multi-parties : { user, platform, games: RemoteGame[], analyzed: {game, analysis}[] } */
   profile: null,
-  engine: { busy: false, label: "en veille" },
+  engine: { busy: false, label: t("en veille") },
   settings: { ...DEFAULT_SETTINGS, ...loadSettings() },
 });
 

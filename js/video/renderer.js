@@ -8,8 +8,9 @@
 import { piecesFromFen, PIECE_URL } from "../render/board.js";
 import { CATEGORIES } from "../core/classify.js";
 import { formatEval } from "../core/evaluation.js";
-import { sanFr, moveLabel, formatClock } from "../core/game.js";
+import { sanLocal, moveLabel, formatClock } from "../core/game.js";
 import { frameAt } from "./timeline.js";
+import { t } from "../i18n/index.js";
 
 export const FORMATS = {
   "16:9": { w: 1280, h: 720, label: "16:9 · YouTube" },
@@ -379,10 +380,10 @@ function drawTitleCard(ctx, L, P, lines, t, fadeOut) {
  * Dessine l'image du montage à l'instant t.
  * @param {CanvasRenderingContext2D} ctx
  */
-export function drawFrame(ctx, t, { game, analysis, timeline, options: o, palette: P }) {
+export function drawFrame(ctx, now, { game, analysis, timeline, options: o, palette: P }) {
   const W = ctx.canvas.width, H = ctx.canvas.height;
   const L = layout(W, H, o);
-  const { seg, progress } = frameAt(timeline, t);
+  const { seg, progress } = frameAt(timeline, now);
   const flipped = o.flipped;
   const H_ = game.headers;
 
@@ -409,7 +410,7 @@ export function drawFrame(ctx, t, { game, analysis, timeline, options: o, palett
     return null;
   };
   const turn = p ? (p.color === "w" ? "b" : "w") : "w";
-  const info = (c) => ({ color: c, name: (c === "w" ? H_.White : H_.Black) || (c === "w" ? "Blancs" : "Noirs"), rating: c === "w" ? H_.WhiteElo : H_.BlackElo, clock: clockOf(c), active: turn === c });
+  const info = (c) => ({ color: c, name: (c === "w" ? H_.White : H_.Black) || (c === "w" ? t("Blancs") : t("Noirs")), rating: c === "w" ? H_.WhiteElo : H_.BlackElo, clock: clockOf(c), active: turn === c });
   if (o.banners) {
     drawBanner(ctx, L, P, L.bannerTop, info(flipped ? "w" : "b"));
     drawBanner(ctx, L, P, L.bannerBottom, info(flipped ? "b" : "w"));
@@ -444,7 +445,7 @@ export function drawFrame(ctx, t, { game, analysis, timeline, options: o, palett
     drawCaption(ctx, L, P, {
       move: moveLabel(p),
       category: showCat ? pa.category : null,
-      detail: showCat && o.captionDetail ? (pa.explanations?.[0]?.text ?? (pa.bestSan && pa.bestUci !== p.uci && ["mistake", "blunder", "inaccuracy"].includes(pa.category) ? `Meilleur : ${sanFr(pa.bestSan)}` : "")) : "",
+      detail: showCat && o.captionDetail ? (pa.explanations?.[0]?.text ?? (pa.bestSan && pa.bestUci !== p.uci && ["mistake", "blunder", "inaccuracy"].includes(pa.category) ? t("Meilleur : {coup}", { coup: sanLocal(pa.bestSan) }) : "")) : "",
     }, seg.kind === "move" ? progress : 1);
   }
 
@@ -459,18 +460,18 @@ export function drawFrame(ctx, t, { game, analysis, timeline, options: o, palett
   // Intro / outro
   if (seg.kind === "intro") {
     drawTitleCard(ctx, L, P, [
-      { text: o.title || "Analyse de partie", font: `600 {u}px ${P.display}`, size: 0.075, color: P.text },
+      { text: o.title || t("Analyse de partie"), font: `600 {u}px ${P.display}`, size: 0.075, color: P.text },
       { text: `${info("w").name}  vs  ${info("b").name}`, font: `500 {u}px ${P.body}`, size: 0.038, color: P.accent },
       { text: [H_.Event, analysis?.opening?.name].filter((x) => x && x !== "?").join(" · "), font: `400 {u}px ${P.body}`, size: 0.026, color: P.muted },
     ], progress, true);
   } else if (seg.kind === "outro") {
-    const acc = analysis ? `Précision : ${analysis.accuracy.w?.toFixed(1) ?? "–"} %  –  ${analysis.accuracy.b?.toFixed(1) ?? "–"} %` : "";
+    const acc = analysis ? t("Précision : {w} % – {b} %", { w: analysis.accuracy.w?.toFixed(1) ?? "–", b: analysis.accuracy.b?.toFixed(1) ?? "–" }) : "";
     drawTitleCard(ctx, L, P, [
-      { text: RESULT[H_.Result] ?? "Fin de partie", font: `600 {u}px ${P.display}`, size: 0.07, color: P.text },
+      { text: RESULT[H_.Result] ?? t("Fin de partie"), font: `600 {u}px ${P.display}`, size: 0.07, color: P.text },
       { text: acc, font: `500 {u}px ${P.mono}`, size: 0.032, color: P.accent },
-      { text: "Analysé · analyseur de coups basé sur Stockfish", font: `400 {u}px ${P.body}`, size: 0.024, color: P.muted },
+      { text: t("Analysé · analyseur de coups basé sur Stockfish"), font: `400 {u}px ${P.body}`, size: 0.024, color: P.muted },
     ], progress, false);
   }
 }
 
-const RESULT = { "1-0": "Victoire des Blancs", "0-1": "Victoire des Noirs", "1/2-1/2": "Partie nulle" };
+const RESULT = { "1-0": t("Victoire des Blancs"), "0-1": t("Victoire des Noirs"), "1/2-1/2": t("Partie nulle") };

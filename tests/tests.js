@@ -12,7 +12,7 @@ import { buildTimeline, frameAt } from "../js/video/timeline.js";
 import { pickMoments } from "../js/training/moments.js";
 import { review, loadDeck } from "../js/training/deck.js";
 import { exportAnnotatedPgn } from "../js/core/pgnExport.js";
-import { parseGame, splitPgn, parseMany, formatClock, sanFr, SAMPLE_PGN, MAX_PGN_BYTES, engineCanPlay } from "../js/core/game.js";
+import { parseGame, splitPgn, parseMany, formatClock, sanLocal, SAMPLE_PGN, MAX_PGN_BYTES, engineCanPlay } from "../js/core/game.js";
 import { parseInfo } from "../js/core/engine.js";
 import { isEnPrise } from "../js/core/tactics.js";
 import { epd } from "../js/core/openings.js";
@@ -23,6 +23,7 @@ import { h } from "../js/utils/dom.js";
 import { estimateElo, eloFromAccuracy } from "../js/stats/eloEstimate.js";
 import { computeProfileStats, openingOf } from "../js/stats/profileStats.js";
 import { Chess } from "../vendor/chess.js";
+import { t, domTexts } from "../js/i18n/index.js";
 
 const tests = [];
 const test = (name, fn) => tests.push({ name, fn });
@@ -134,7 +135,7 @@ test("PGN : plusieurs parties découpées, une invalide ignorée, la première l
 });
 test("PGN : texte trop volumineux refusé", () => ok(parseMany("a".repeat(MAX_PGN_BYTES + 1)).errors.length === 1));
 test("horloge : 7,3 s → 0:07.3 ; 65 s → 1:05 ; 3725 s → 1:02:05", () => { eq(formatClock(7.3, { tenths: true }), "0:07.3"); eq(formatClock(65), "1:05"); eq(formatClock(3725), "1:02:05"); });
-test("SAN française : Nf3 → Cf3, Qxd5+ → Dxd5+", () => { eq(sanFr("Nf3"), "Cf3"); eq(sanFr("Qxd5+"), "Dxd5+"); eq(sanFr("O-O"), "O-O"); });
+test("SAN française : Nf3 → Cf3, Qxd5+ → Dxd5+", () => { eq(sanLocal("Nf3"), "Cf3"); eq(sanLocal("Qxd5+"), "Dxd5+"); eq(sanLocal("O-O"), "O-O"); });
 
 /* ───────── performance (anti-ReDoS) ───────── */
 const timed = (fn) => { const t = performance.now(); fn(); return performance.now() - t; };
@@ -355,6 +356,58 @@ test("analyse express : une seule ligne par position, jamais de « coup unique �
   ok(a.positions.every((p) => p.lines.length <= 1), "express : une seule ligne attendue");
   ok(!a.plies.some((p) => p.category === "great"), "express : pas de « coup unique »");
   eq(a.plies[2].category, "blunder"); eq(a.plies[3].category, "best");
+});
+
+/* ───────── traductions (fr / en / es) ───────── */
+const I18N_MODULES = [
+  "main", "core/analyzer", "core/classify", "core/engine", "core/evaluation", "core/game", "core/pgnExport", "core/tactics",
+  "import/chesscom", "import/lichess", "render/board", "render/charts", "state/store",
+  "stats/coach", "stats/eloEstimate", "stats/gameStats", "stats/profileStats",
+  "three/hero", "three/pieces", "training/deck", "training/moments",
+  "ui/analysis", "ui/boardInput", "ui/challenge", "ui/coach", "ui/home", "ui/profile", "ui/stats", "ui/training", "ui/video",
+  "utils/boardThemes", "utils/dom", "utils/fonts", "utils/history", "utils/share", "utils/storage", "utils/validate",
+  "video/recorder", "video/renderer", "video/timeline",
+];
+const vars = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
+const dictionaries = async () => ({ en: (await import("../js/i18n/en.js")).default, es: (await import("../js/i18n/es.js")).default });
+/** Textes littéraux passés à t("…") ou t(`…`) dans un module. */
+const literalsOf = (code) => [...code.matchAll(/\bt\(\s*("(?:[^"\\\n]|\\.)*"|`(?:[^`\\$]|\\.)*`)/g)].map((m) => JSON.parse(m[1][0] === "`" ? JSON.stringify(m[1].slice(1, -1)) : m[1]));
+
+test("traductions : chaque t(\"…\") du code a une traduction en anglais et en espagnol, mêmes {variables}", async () => {
+  const dicts = await dictionaries();
+  const missing = [];
+  for (const m of I18N_MODULES) {
+    const code = await (await fetch(`../js/${m}.js`)).text();
+    for (const key of literalsOf(code)) {
+      for (const [l, d] of Object.entries(dicts)) {
+        if (!Object.hasOwn(d, key) || !d[key].trim()) missing.push(`${l} ← ${m} : ${key}`);
+        else if (vars(d[key]) !== vars(key)) missing.push(`${l} variables ≠ ← ${m} : ${key}`);
+      }
+    }
+  }
+  ok(!missing.length, `${missing.length} manque(s) : ${missing.slice(0, 8).join(" | ")}`);
+});
+
+test("traductions : aucune entrée vide, aucun {variable} différent du français, en et es ont les mêmes clés", async () => {
+  const { en, es } = await dictionaries();
+  eq(Object.keys(en).sort(), Object.keys(es).sort());
+  for (const d of [en, es]) for (const [k, v] of Object.entries(d)) { ok(typeof v === "string" && v.trim(), `vide : ${k}`); eq(vars(v), vars(k), k); }
+});
+
+test("traductions : tout le texte de index.html (nœuds, attributs, titre, description) est traduit", async () => {
+  const { en, es } = await dictionaries();
+  const doc = new DOMParser().parseFromString(await (await fetch("../index.html")).text(), "text/html");
+  const norm = (s) => s.trim().replace(/\s+/g, " ");
+  const keys = [...new Set([...domTexts(doc.body).map((x) => x.key), norm(doc.title), norm(doc.querySelector('meta[name="description"]').content)])];
+  const missing = keys.filter((k) => !Object.hasOwn(en, k) || !Object.hasOwn(es, k));
+  ok(!missing.length, `${missing.length} texte(s) HTML sans traduction : ${missing.slice(0, 6).join(" | ")}`);
+});
+
+test("traductions : t() remplace les {variables}, laisse le français intact et ne plante pas sur une clé inconnue", () => {
+  eq(t("Texte jamais traduit {x}", { x: 3 }), "Texte jamais traduit 3");
+  eq(t("Texte jamais traduit {x}"), "Texte jamais traduit {x}");
+  eq(t("constructor"), "constructor");
+  eq(t("__proto__"), "__proto__");
 });
 
 /* ───────── exécution ───────── */

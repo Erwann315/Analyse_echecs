@@ -5,6 +5,8 @@
  * Celui qui ouvre le lien recalcule l'analyse chez lui.
  */
 
+import { t } from "../i18n/index.js";
+
 const PREFIX = "#/p/";
 
 function toB64url(bytes) {
@@ -48,7 +50,7 @@ async function inflateCapped(bytes, limit) {
     total += value.length;
     if (total > limit) {
       await reader.cancel();
-      throw new Error("Lien de partage trop volumineux.");
+      throw new Error(t("Lien de partage trop volumineux."));
     }
     chunks.push(value);
   }

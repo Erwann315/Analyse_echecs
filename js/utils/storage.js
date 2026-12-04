@@ -24,6 +24,7 @@ export function loadSettings() {
     style: oneOf(s.style, STYLES, "laiton"),
     theme: oneOf(s.theme, ["dark", "light", null], null),
     depth: oneOf(s.depth, ["express", "fast", "standard", "deep"], defaultDepth()),
+    lang: oneOf(s.lang, ["fr", "en", "es", null], null), // null : langue du navigateur
     notify: bool(s.notify, false),
     board: oneOf(s.board, BOARD_IDS, "style"),
     boardLight: typeof s.boardLight === "string" && HEX.test(s.boardLight) ? s.boardLight : "#F0D9B5",

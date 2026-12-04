@@ -8,6 +8,8 @@
  *  - Archives mensuelles : on remonte les mois jusqu'à avoir assez de parties.
  */
 
+import { t } from "../i18n/index.js";
+
 const API = "https://api.chess.com/pub/player";
 const USER_RE = /^[A-Za-z0-9_-]{2,40}$/;
 
@@ -27,15 +29,15 @@ async function getJson(url, { signal, retries = 2 } = {}) {
     try {
       res = await fetch(url, { signal: withTimeout(signal) });
     } catch (e) {
-      if (e.name === "TimeoutError") throw new Error("Chess.com ne répond pas (délai dépassé).");
+      if (e.name === "TimeoutError") throw new Error(t("Chess.com ne répond pas (délai dépassé)."));
       throw e;
     }
     if (res.status === 429 && attempt < retries) {
       await sleep(1500 * (attempt + 1));
       continue;
     }
-    if (res.status === 404) throw new Error("Joueur introuvable sur Chess.com.");
-    if (!res.ok) throw new Error(`Chess.com indisponible (HTTP ${res.status}).`);
+    if (res.status === 404) throw new Error(t("Joueur introuvable sur Chess.com."));
+    if (!res.ok) throw new Error(t("Chess.com indisponible (HTTP {status}).", { status: res.status }));
     return res.json();
   }
 }
@@ -62,7 +64,7 @@ async function getJson(url, { signal, retries = 2 } = {}) {
  */
 export async function fetchChessComGames(username, { limit = 50, signal } = {}) {
   const user = username.trim();
-  if (!USER_RE.test(user)) throw new Error("Pseudo invalide.");
+  if (!USER_RE.test(user)) throw new Error(t("Pseudo invalide."));
   const lower = user.toLowerCase();
 
   const { archives = [] } = await getJson(`${API}/${encodeURIComponent(lower)}/games/archives`, { signal });

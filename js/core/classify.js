@@ -12,29 +12,30 @@
 import { Chess } from "../../vendor/chess.js";
 import { playUci, PIECE_VALUE as VALUE } from "./game.js";
 import { isEnPrise } from "./tactics.js";
+import { t } from "../i18n/index.js";
 
 export const THRESHOLDS = { best: 0.5, excellent: 2, good: 5, inaccuracy: 10, mistake: 15 };
 
 /** Métadonnées d'affichage de chaque catégorie. */
 export const CATEGORIES = {
-  brilliant:  { label: "Brillant",     symbol: "!!", nag: "$3" },
-  great:      { label: "Coup unique",  symbol: "!",  nag: "$1" },
-  best:       { label: "Meilleur",     symbol: "★",  nag: "" },
-  excellent:  { label: "Excellent",    symbol: "✓",  nag: "" },
-  good:       { label: "Bon",          symbol: "·",  nag: "" },
-  book:       { label: "Théorique",    symbol: "≡",  nag: "" },
-  forced:     { label: "Forcé",        symbol: "□",  nag: "$7" },
-  inaccuracy: { label: "Imprécision",  symbol: "?!", nag: "$6" },
-  mistake:    { label: "Erreur",       symbol: "?",  nag: "$2" },
-  blunder:    { label: "Gaffe",        symbol: "??", nag: "$4" },
+  brilliant:  { label: t("Brillant"),     symbol: "!!", nag: "$3" },
+  great:      { label: t("Coup unique"),  symbol: "!",  nag: "$1" },
+  best:       { label: t("Meilleur"),     symbol: "★",  nag: "" },
+  excellent:  { label: t("Excellent"),    symbol: "✓",  nag: "" },
+  good:       { label: t("Bon"),          symbol: "·",  nag: "" },
+  book:       { label: t("Théorique"),    symbol: "≡",  nag: "" },
+  forced:     { label: t("Forcé"),        symbol: "□",  nag: "$7" },
+  inaccuracy: { label: t("Imprécision"),  symbol: "?!", nag: "$6" },
+  mistake:    { label: t("Erreur"),       symbol: "?",  nag: "$2" },
+  blunder:    { label: t("Gaffe"),        symbol: "??", nag: "$4" },
 };
 
 /** Ordre d'affichage dans les tableaux récapitulatifs. */
 export const CATEGORY_ORDER = ["brilliant", "great", "best", "excellent", "good", "book", "forced", "inaccuracy", "mistake", "blunder"];
 
 export const TAGS = {
-  miss: "Occasion manquée",
-  "mate-missed": "Mat manqué",
+  miss: t("Occasion manquée"),
+  "mate-missed": t("Mat manqué"),
 };
 
 /**

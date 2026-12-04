@@ -8,7 +8,9 @@ import { store } from "../state/store.js";
 import { Chess } from "../../vendor/chess.js";
 import { renderBoard } from "../render/board.js";
 import { attachMoveInput } from "./boardInput.js";
-import { sanFr, pvToSan, uciToSan, PIECE_FR } from "../core/game.js";
+import { sanLocal, pvToSan, uciToSan } from "../core/game.js";
+import { YOUR_PIECE } from "../core/tactics.js";
+import { t } from "../i18n/index.js";
 import { addFromAnalysis, dueCards, review, deckSummary, clearDeck } from "../training/deck.js";
 
 let queue = [];
@@ -41,41 +43,44 @@ function next() {
 function render() {
   const root = $("#training-root");
   const sum = deckSummary();
+  const deckVars = { total: sum.total, due: sum.due, boxes: sum.boxes.join(" / ") };
   const state = store.get();
 
   const addButtons = h("div", { class: "row" },
     state.analysis
       ? h("button", { class: "btn btn-ghost", type: "button", onClick: () => {
           const n = addFromAnalysis(state.game, state.analysis, state.pov, (state.pov === "w" ? state.game.headers.White : state.game.headers.Black) || "");
-          toast(n ? `${n} position${n > 1 ? "s" : ""} ajoutée${n > 1 ? "s" : ""} à l'entraînement.` : "Aucune nouvelle erreur à ajouter pour ce joueur.");
+          toast(n > 1 ? t("{n} positions ajoutées à l'entraînement.", { n }) : n ? t("{n} position ajoutée à l'entraînement.", { n }) : t("Aucune nouvelle erreur à ajouter pour ce joueur."));
           start();
-        } }, "＋ Erreurs de la partie en cours")
+        } }, t("＋ Erreurs de la partie en cours"))
       : null,
     state.profile?.analyzed?.length
       ? h("button", { class: "btn btn-ghost", type: "button", onClick: () => {
           let n = 0;
-          state.profile.analyzed.forEach((a, k) => (n += addFromAnalysis(a.game, a.analysis, a.color, `Partie ${k + 1}`)));
-          toast(`${n} position${n > 1 ? "s" : ""} ajoutée${n > 1 ? "s" : ""} depuis votre profil.`);
+          state.profile.analyzed.forEach((a, k) => (n += addFromAnalysis(a.game, a.analysis, a.color, t("Partie {n}", { n: k + 1 }))));
+          toast(n > 1 ? t("{n} positions ajoutées depuis votre profil.", { n }) : t("{n} position ajoutée depuis votre profil.", { n }));
           start();
-        } }, "＋ Erreurs de mon profil")
+        } }, t("＋ Erreurs de mon profil"))
       : null,
-    sum.total ? h("button", { class: "btn btn-ghost", type: "button", onClick: () => { if (confirm("Vider tout le paquet d'entraînement ? Cette action est définitive.")) { clearDeck(); start(); } } }, "Vider le paquet") : null,
+    sum.total ? h("button", { class: "btn btn-ghost", type: "button", onClick: () => { if (confirm(t("Vider tout le paquet d'entraînement ? Cette action est définitive."))) { clearDeck(); start(); } } }, t("Vider le paquet")) : null,
   );
 
   const head = h("header", { class: "screen-head" },
     h("div", {},
-      h("h1", { class: "display" }, "Rejouez vos erreurs"),
-      h("p", { class: "hint" }, `${sum.total} position${sum.total > 1 ? "s" : ""} dans le paquet · ${sum.due} à revoir maintenant · boîtes ${sum.boxes.join(" / ")}`),
+      h("h1", { class: "display" }, t("Rejouez vos erreurs")),
+      h("p", { class: "hint" }, sum.total > 1
+        ? t("{total} positions dans le paquet · {due} à revoir maintenant · boîtes {boxes}", deckVars)
+        : t("{total} position dans le paquet · {due} à revoir maintenant · boîtes {boxes}", deckVars)),
     ),
     addButtons,
   );
 
   if (!card) {
     return mount(root, head, h("div", { class: "card empty-train" },
-      h("h3", {}, sum.total ? "Tout est révisé pour l'instant 🎉" : "Votre paquet est vide"),
+      h("h3", {}, sum.total ? t("Tout est révisé pour l'instant 🎉") : t("Votre paquet est vide")),
       h("p", { class: "hint" }, sum.total
-        ? "Les positions reviendront selon la répétition espacée : 1 jour, 3 jours, 1 semaine… Ajoutez de nouvelles parties pour vous entraîner davantage."
-        : "Analysez une partie puis cliquez « ＋ Erreurs de la partie en cours » : chaque erreur ou gaffe devient un exercice."),
+        ? t("Les positions reviendront selon la répétition espacée : 1 jour, 3 jours, 1 semaine… Ajoutez de nouvelles parties pour vous entraîner davantage.")
+        : t("Analysez une partie puis cliquez « ＋ Erreurs de la partie en cours » : chaque erreur ou gaffe devient un exercice.")),
     ));
   }
 
@@ -84,27 +89,29 @@ function render() {
   const turn = card.fen.split(" ")[1];
   const flipped = turn === "b";
   const boardHost = h("div", { class: "board train-board" });
-  const hint1 = hintLevel >= 1 ? (card.hint || "Cherchez le coup le plus actif : échecs, prises, menaces.") : null;
+  const hint1 = hintLevel >= 1 ? (card.hint || t("Cherchez le coup le plus actif : échecs, prises, menaces.")) : null;
   const sol = card.solutions[0];
   const solPiece = new Chess(card.fen).get(sol.slice(0, 2))?.type;
-  const fenTurn = turn === "w" ? "Les Blancs" : "Les Noirs";
+  const heading = turn === "w" ? t("Les Blancs jouent et trouvent le meilleur coup") : t("Les Noirs jouent et trouvent le meilleur coup");
 
   mount(root, head,
     h("div", { class: "train-layout" },
       h("div", { class: "train-board-wrap" }, boardHost),
       h("aside", { class: "card train-panel" },
         h("p", { class: "eyebrow" }, card.label),
-        h("h2", { class: "display" }, solved ? "Bien joué !" : `${fenTurn} jouent et trouvent le meilleur coup`),
-        h("p", { class: "hint" }, `Dans la partie, ${sanFr(san(card.fen, card.played))} était ${card.category === "blunder" ? "une gaffe" : "une erreur"}.`),
+        h("h2", { class: "display" }, solved ? t("Bien joué !") : heading),
+        h("p", { class: "hint" }, card.category === "blunder"
+          ? t("Dans la partie, {move} était une gaffe.", { move: sanLocal(san(card.fen, card.played)) })
+          : t("Dans la partie, {move} était une erreur.", { move: sanLocal(san(card.fen, card.played)) })),
         hint1 ? h("p", { class: "train-hint" }, "💡 ", hint1) : null,
-        hintLevel >= 2 ? h("p", { class: "train-hint" }, `💡 Jouez votre ${PIECE_FR[solPiece] ?? "pièce"}.`) : null,
-        solved ? h("p", { class: "insight-pv" }, "Suite : " + pvToSan(card.fen, card.pv, 6).map(sanFr).join(" ")) : null,
+        hintLevel >= 2 ? h("p", { class: "train-hint" }, `💡 ${t("Jouez {piece}.", { piece: YOUR_PIECE[solPiece] ?? t("votre pièce") })}`) : null,
+        solved ? h("p", { class: "insight-pv" }, t("Suite : {line}", { line: pvToSan(card.fen, card.pv, 6).map(sanLocal).join(" ") })) : null,
         h("div", { class: "row" },
           solved
-            ? h("button", { class: "btn btn-primary", type: "button", onClick: next }, queue.length ? `Suivant (${queue.length})` : "Terminer")
+            ? h("button", { class: "btn btn-primary", type: "button", onClick: next }, queue.length ? t("Suivant ({n})", { n: queue.length }) : t("Terminer"))
             : [
-                h("button", { class: "btn btn-ghost", type: "button", disabled: hintLevel >= 3, onClick: () => { hintLevel++; failedOnce = true; render(); } }, hintLevel >= 3 ? "Plus d'indice" : `Indice ${hintLevel + 1}/3`),
-                h("button", { class: "btn btn-ghost", type: "button", onClick: () => { failedOnce = true; reveal(); } }, "Voir la solution"),
+                h("button", { class: "btn btn-ghost", type: "button", disabled: hintLevel >= 3, onClick: () => { hintLevel++; failedOnce = true; render(); } }, hintLevel >= 3 ? t("Plus d'indice") : t("Indice {i}/3", { i: hintLevel + 1 })),
+                h("button", { class: "btn btn-ghost", type: "button", onClick: () => { failedOnce = true; reveal(); } }, t("Voir la solution")),
               ],
         ),
       ),
@@ -129,11 +136,11 @@ function attempt(uci) {
     review(card.id, !failedOnce);
     chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || "q" });
     solved = true;
-    toast(failedOnce ? "Trouvé ! Cette position reviendra bientôt." : "Parfait, du premier coup !");
+    toast(failedOnce ? t("Trouvé ! Cette position reviendra bientôt.") : t("Parfait, du premier coup !"));
     render();
   } else {
     failedOnce = true;
-    toast(`${sanFr(san(card.fen, uci))} n'est pas le meilleur coup. Réessayez.`, { kind: "error" });
+    toast(t("{move} n'est pas le meilleur coup. Réessayez.", { move: sanLocal(san(card.fen, uci)) }), { kind: "error" });
     render();
   }
 }

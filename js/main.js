@@ -22,6 +22,7 @@ import { addToHistory } from "./utils/history.js";
 import { makeShareUrl, readSharedPgn } from "./utils/share.js";
 import { loadStyleFonts } from "./utils/fonts.js";
 import { wipeAllData } from "./utils/storage.js";
+import { t, lang, LANGS, translatePage } from "./i18n/index.js";
 
 const ROUTES = ["accueil", "analyse", "stats", "coach", "profil", "entrainement", "video", "defi", "apropos", "confidentialite"];
 let currentJob = null;
@@ -32,7 +33,7 @@ async function applyRoute() {
   if (shared) {
     // Un lien ne doit jamais lancer un calcul ni écrire dans votre historique sans votre accord.
     history.replaceState(null, "", "#/accueil");
-    if (confirm("Ce lien contient une partie d'échecs. L'analyser sur votre appareil ?")) return loadGame(shared, "pgn");
+    if (confirm(t("Ce lien contient une partie d'échecs. L'analyser sur votre appareil ?"))) return loadGame(shared, "pgn");
   }
   const route = location.hash.replace(/^#\/?/, "") || "accueil";
   store.set({ route: ROUTES.includes(route) ? route : "accueil" });
@@ -60,7 +61,7 @@ function applySettings({ settings }) {
   const btn = $("#theme-toggle");
   const dark = root.dataset.theme === "dark";
   btn.setAttribute("aria-pressed", String(dark));
-  btn.setAttribute("aria-label", dark ? "Thème sombre activé" : "Thème clair activé");
+  btn.setAttribute("aria-label", dark ? t("Thème sombre activé") : t("Thème clair activé"));
 }
 
 function initSettings() {
@@ -81,6 +82,7 @@ function initSettings() {
     // form.elements[...] : `form.style` désignerait le style CSS du formulaire, pas le champ.
     form.elements.style.value = s.style;
     form.elements.depth.value = s.depth;
+    form.elements.lang.value = lang;
     form.elements.notify.checked = Boolean(s.notify);
     form.elements.board.value = s.board;
     form.elements.boardLight.value = s.boardLight;
@@ -92,6 +94,11 @@ function initSettings() {
     const { name } = e.target;
     if (["style", "depth", "board", "boardLight", "boardDark"].includes(name)) store.setSetting(name, e.target.value);
     if (name === "board") showCustom(e.target.value);
+    if (name === "lang" && Object.hasOwn(LANGS, e.target.value)) {
+      // Tout le texte est écrit dans la langue au chargement : on recharge (l'analyse en cours repart du cache).
+      store.setSetting("lang", e.target.value);
+      location.reload();
+    }
     if (name === "notify") {
       let on = e.target.checked;
       if (on && "Notification" in window && Notification.permission !== "granted") {
@@ -102,7 +109,7 @@ function initSettings() {
     }
   });
   $("#wipe-data").addEventListener("click", async () => {
-    if (!confirm("Effacer l'historique, le paquet d'entraînement, le cache d'analyses et les réglages de cet appareil ? Cette action est définitive.")) return;
+    if (!confirm(t("Effacer l'historique, le paquet d'entraînement, le cache d'analyses et les réglages de cet appareil ? Cette action est définitive."))) return;
     await wipeAllData();
     location.reload();
   });
@@ -117,7 +124,7 @@ function setEngine(busy, label) {
   store.set({ engine: { busy, label } });
   const el = $("#engine-status");
   el.dataset.busy = String(busy);
-  el.textContent = `Moteur : ${label}`;
+  el.textContent = t("Moteur : {statut}", { statut: label });
 }
 document.addEventListener("analyse:engine", (e) => setEngine(e.detail.busy, e.detail.label));
 
@@ -143,7 +150,7 @@ async function runAnalysis(game) {
   const detail = $(".progress-detail", overlay);
   overlay.hidden = false;
   fill.style.width = "0%";
-  setEngine(true, "analyse…");
+  setEngine(true, t("analyse…"));
 
   try {
     const analysis = await analyzeGame(game, {
@@ -156,18 +163,18 @@ async function runAnalysis(game) {
     });
     if (job.signal.aborted || store.get().game?.id !== game.id) return;
     store.set({ analysis });
-    setEngine(false, "prêt");
+    setEngine(false, t("prêt"));
     addToHistory(game, analysis, store.get().pov);
     renderRecent(loadGame);
     notifyDone(game, analysis);
   } catch (e) {
     if (currentJob !== job) return; // une analyse plus récente a pris le relais : ne pas écraser son statut
     if (e.name === "AbortError") {
-      setEngine(false, "annulé");
+      setEngine(false, t("annulé"));
     } else {
       console.error(e);
-      setEngine(false, "erreur");
-      toast(e.message || "L'analyse a échoué.", { kind: "error" });
+      setEngine(false, t("erreur"));
+      toast(e.message || t("L'analyse a échoué."), { kind: "error" });
     }
   } finally {
     if (currentJob === job) {
@@ -180,10 +187,10 @@ async function runAnalysis(game) {
 function notifyDone(game, analysis) {
   const w = analysis.accuracy.w?.toFixed(1) ?? "–";
   const b = analysis.accuracy.b?.toFixed(1) ?? "–";
-  const text = `${game.headers.White || "Blancs"} ${w} % · ${game.headers.Black || "Noirs"} ${b} %`;
-  toast(`Analyse terminée — ${text}`);
+  const text = `${game.headers.White || t("Blancs")} ${w} % · ${game.headers.Black || t("Noirs")} ${b} %`;
+  toast(t("Analyse terminée — {resume}", { resume: text }));
   if (document.hidden && store.get().settings.notify && "Notification" in window && Notification.permission === "granted") {
-    new Notification("Analysé : analyse terminée", { body: "Votre partie est prête à être relue.", icon: "assets/favicon.svg" }); // sans noms : visible écran verrouillé
+    new Notification(t("Analysé : analyse terminée"), { body: t("Votre partie est prête à être relue."), icon: "assets/favicon.svg" }); // sans noms : visible écran verrouillé
   }
 }
 
@@ -194,9 +201,9 @@ async function share() {
   try {
     const url = await makeShareUrl(game.pgn);
     await navigator.clipboard.writeText(url);
-    toast("Lien copié ! La partie est contenue dans le lien : aucun serveur ne la stocke.");
+    toast(t("Lien copié ! La partie est contenue dans le lien : aucun serveur ne la stocke."));
   } catch {
-    toast("Impossible de copier le lien.", { kind: "error" });
+    toast(t("Impossible de copier le lien."), { kind: "error" });
   }
 }
 
@@ -250,15 +257,16 @@ function safeInit(name, fn) {
     fn();
   } catch (e) {
     console.error(`Initialisation de « ${name} » impossible :`, e);
-    toast(`Le module « ${name} » n'a pas pu démarrer. Le reste de l'application fonctionne.`, { kind: "error", ms: 8000 });
+    toast(t("Le module « {nom} » n'a pas pu démarrer. Le reste de l'application fonctionne.", { nom: name }), { kind: "error", ms: 8000 });
   }
 }
 
-safeInit("réglages", initSettings);
-safeInit("accueil", () => initHome(loadGame, (user, platform, games) => store.set({ profile: { user, platform, games, analyzed: [] } })));
-safeInit("analyse", initAnalysis);
-safeInit("statistiques", initStats);
-safeInit("coach", () => initCoach({
+translatePage(); // le HTML est écrit en français : on le traduit avant d'afficher quoi que ce soit
+safeInit(t("réglages"), initSettings);
+safeInit(t("accueil"), () => initHome(loadGame, (user, platform, games) => store.set({ profile: { user, platform, games, analyzed: [] } })));
+safeInit(t("analyse"), initAnalysis);
+safeInit(t("statistiques"), initStats);
+safeInit(t("coach"), () => initCoach({
   onOpenEvidence: (e, item) => {
     // Un SEUL store.set : si on changeait la partie puis le coup en deux temps,
     // la vue Analyse se redessinerait entre-temps avec l'ancien `ply`, qui peut
@@ -272,11 +280,11 @@ safeInit("coach", () => initCoach({
     location.hash = "#/analyse";
   },
 }));
-safeInit("profil", () => initProfile({ openGame: loadGame }));
-safeInit("entraînement", initTraining);
-safeInit("vidéo", initVideo);
-safeInit("défi", initChallenge);
-safeInit("application installable", initPwa);
+safeInit(t("profil"), () => initProfile({ openGame: loadGame }));
+safeInit(t("entraînement"), initTraining);
+safeInit(t("vidéo"), initVideo);
+safeInit(t("défi"), initChallenge);
+safeInit(t("application installable"), initPwa);
 $("#analysis-cancel").addEventListener("click", () => currentJob?.abort());
 $("#share-btn").addEventListener("click", share);
 window.addEventListener("hashchange", applyRoute);

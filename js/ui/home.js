@@ -9,6 +9,7 @@ import { loadHistory } from "../utils/history.js";
 import { lookup } from "../utils/validate.js";
 import { TIME_CLASS_FR } from "../stats/profileStats.js";
 import { resultFor } from "../stats/gameStats.js";
+import { t } from "../i18n/index.js";
 
 /**
  * @param {(pgn: string, source: string, pov?: "w"|"b") => void} onGame   partie choisie
@@ -42,16 +43,16 @@ export function initHome(onGame, onProfile) {
   });
 
   async function readFile(f) {
-    if (f.size > MAX_PGN_BYTES) return toast("Fichier trop volumineux (max 2 Mo).", { kind: "error" });
+    if (f.size > MAX_PGN_BYTES) return toast(t("Fichier trop volumineux (max 2 Mo)."), { kind: "error" });
     input.value = await f.text();
   }
 
   $("#pgn-analyse").addEventListener("click", () => {
     const text = input.value.trim();
-    if (!text) return toast("Collez d'abord une partie au format PGN.", { kind: "error" });
+    if (!text) return toast(t("Collez d'abord une partie au format PGN."), { kind: "error" });
     const { games, errors, total } = parseMany(text);
-    if (!games.length) return toast(errors[0] || "PGN illisible.", { kind: "error" });
-    if (total > 1) toast(`${total} parties trouvées : analyse de la première lisible.`);
+    if (!games.length) return toast(errors[0] || t("PGN illisible."), { kind: "error" });
+    if (total > 1) toast(t("{total} parties trouvées : analyse de la première lisible.", { total }));
     onGame(games[0].pgn, "pgn");
   });
 
@@ -69,8 +70,8 @@ export function renderRecent(onGame) {
       // Partie non terminée (« * ») : pas de couleur de résultat.
       h("span", { class: "res", dataset: { r: resultFor(x.result, x.pov || "w") ?? "" } }),
       h("span", {}, h("span", { class: "players" }, `${x.white} – ${x.black}`), h("br"),
-        h("span", { class: "meta" }, `${x.result} · précision ${x.accW?.toFixed(0) ?? "–"} / ${x.accB?.toFixed(0) ?? "–"} %`)),
-      h("span", { class: "meta" }, "Rouvrir"),
+        h("span", { class: "meta" }, t("{resultat} · précision {w} / {b} %", { resultat: x.result, w: x.accW?.toFixed(0) ?? "–", b: x.accB?.toFixed(0) ?? "–" }))),
+      h("span", { class: "meta" }, t("Rouvrir")),
     )),
   ));
 }
@@ -108,19 +109,19 @@ function bindRemote(formSel, listSel, fetcher, source, onGame, onProfile) {
     const mine = (controller = new AbortController());
     const btn = form.querySelector("button");
     btn.disabled = true;
-    mount(list, h("li", { class: "hint" }, "Chargement des parties…"));
+    mount(list, h("li", { class: "hint" }, t("Chargement des parties…")));
     try {
       const games = await fetcher(String(user), { signal: mine.signal });
-      if (!games.length) return mount(list, h("li", { class: "hint" }, "Aucune partie publique trouvée."));
+      if (!games.length) return mount(list, h("li", { class: "hint" }, t("Aucune partie publique trouvée.")));
       onProfile(String(user).trim(), source, games);
       mount(list,
-        h("li", {}, h("a", { class: "btn btn-ghost profile-link", href: "#/profil" }, `📊 Voir le profil complet (${games.length} parties)`)),
+        h("li", {}, h("a", { class: "btn btn-ghost profile-link", href: "#/profil" }, t("📊 Voir le profil complet ({n} parties)", { n: games.length }))),
         games.slice(0, 15).map((g) => gameItem(g, () => onGame(g.pgn, source, g.color))),
       );
     } catch (err) {
       if (err.name === "AbortError") return;
       mount(list);
-      toast(err.message || "Erreur réseau.", { kind: "error" });
+      toast(err.message || t("Erreur réseau."), { kind: "error" });
     } finally {
       if (controller === mine) btn.disabled = false; // seulement si aucune requête plus récente n'a pris le relais
     }
@@ -132,13 +133,13 @@ function gameItem(g, onClick) {
   const elo = (v) => (v ? ` (${v})` : "");
   return h("li", {},
     h("button", { class: "game-item", type: "button", onClick },
-      h("span", { class: "res", dataset: { r: g.result }, title: { win: "Victoire", loss: "Défaite", draw: "Nulle" }[g.result] }),
+      h("span", { class: "res", dataset: { r: g.result }, title: { win: t("Victoire"), loss: t("Défaite"), draw: t("Nulle") }[g.result] }),
       h("span", {},
         h("span", { class: "players" }, `${g.white}${elo(g.whiteElo)} – ${g.black}${elo(g.blackElo)}`),
         h("br"),
         h("span", { class: "meta" }, `${lookup(TIME_CLASS_FR, g.timeClass)} · ${date}`),
       ),
-      h("span", { class: "meta" }, "Analyser"),
+      h("span", { class: "meta" }, t("Analyser")),
     ),
   );
 }

@@ -5,6 +5,9 @@ Application web 100 % locale : vos parties sont analysées par Stockfish 19
 
 ## Personnalisation
 
+- **3 langues** : français, anglais, espagnol (⚙ Réglages ; au premier lancement, la langue du navigateur est utilisée).
+  Le texte français sert de clé (`t("texte")`, `js/i18n/`) ; un texte sans traduction reste en français. Les lettres des coups
+  suivent la langue (Cf3 en français et en espagnol, Nf3 en anglais). Pour ajouter une langue : un fichier `js/i18n/xx.js` et `LANGS` dans `js/i18n/index.js`.
 - **5 designs** au choix (⚙ Réglages), chacun en clair et en sombre : Ardoise & Laiton, Aurore Nocturne,
   Papier de Tournoi, Bordeaux & Perle, Océan & Corail.
 - **Couleurs de l'échiquier** au choix (8 thèmes + couleurs personnalisées) : elles s'appliquent à l'analyse,
@@ -28,7 +31,7 @@ limités en taille et demandent une confirmation, `serve.py` n'expose qu'une lis
 
 ## Tests
 
-Ouvrir <http://localhost:8080/tests/> (serveur lancé) : 70 tests automatiques dans le navigateur
+Ouvrir <http://localhost:8080/tests/> (serveur lancé) : 77 tests automatiques dans le navigateur
 (calculs, classification des coups, lecture des PGN, protections de sécurité, attaques rejouées, service worker, mode express).
 Le titre de l'onglet affiche `OK 70/70`. Aucun outil à installer.
 
@@ -72,6 +75,7 @@ js/
   boot-theme.js       applique le thème avant l'affichage (pas de flash)
   main.js             routeur, réglages, lancement des analyses
   state/store.js      état central (pub/sub)
+  i18n/               t(), langues en/es (dictionnaires dans parts/), traduction du HTML statique
   core/
     game.js           PGN → GameRecord (coups, FEN, horloges [%clk])
     engine.js         pilote UCI de Stockfish (Web Worker, file d'attente)

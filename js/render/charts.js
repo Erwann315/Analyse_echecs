@@ -5,6 +5,7 @@
  */
 import { s } from "../utils/dom.js";
 import { catColorVar } from "./board.js";
+import { t } from "../i18n/index.js";
 
 const MARKED = new Set(["brilliant", "great", "inaccuracy", "mistake", "blunder"]);
 
@@ -26,7 +27,7 @@ export function renderEvalGraph(host, o) {
   const pts = o.wins.map((w, i) => `${x(i).toFixed(1)},${y(w).toFixed(1)}`);
   const area = `M0,${H} L${pts.join(" L")} L${W},${H} Z`;
 
-  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Évolution de l'évaluation au fil de la partie" },
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": t("Évolution de l'évaluation au fil de la partie") },
     s("rect", { x: 0, y: 0, width: W, height: H, class: "bg", rx: 4 }),
     s("path", { d: area, class: "area-white" }),
     s("line", { x1: 0, x2: W, y1: H / 2, y2: H / 2, class: "mid" }),
@@ -55,7 +56,7 @@ export function donut(parts, { size = 150, thickness = 22, center = "" } = {}) {
   const r = (size - thickness) / 2;
   const C = 2 * Math.PI * r;
   let offset = 0;
-  const svg = s("svg", { viewBox: `0 0 ${size} ${size}`, width: size, height: size, class: "donut", role: "img", "aria-label": parts.map((p) => `${p.label} : ${p.value}`).join(", ") },
+  const svg = s("svg", { viewBox: `0 0 ${size} ${size}`, width: size, height: size, class: "donut", role: "img", "aria-label": parts.map((p) => t("{label} : {value}", { label: p.label, value: p.value })).join(", ") },
     s("circle", { cx: size / 2, cy: size / 2, r, fill: "none", stroke: "var(--surface-2)", "stroke-width": thickness }),
   );
   for (const p of parts) {
@@ -65,7 +66,7 @@ export function donut(parts, { size = 150, thickness = 22, center = "" } = {}) {
       cx: size / 2, cy: size / 2, r, fill: "none", "stroke-width": thickness,
       "stroke-dasharray": `${Math.max(0, len - 1.5)} ${C}`, "stroke-dashoffset": -offset,
       transform: `rotate(-90 ${size / 2} ${size / 2})`, style: { stroke: p.color }, class: "donut-seg",
-    }, s("title", {}, `${p.label} : ${p.value}`)));
+    }, s("title", {}, t("{label} : {value}", { label: p.label, value: p.value }))));
     offset += len;
   }
   if (center) svg.append(s("text", { x: size / 2, y: size / 2 + 7, "text-anchor": "middle", class: "donut-center" }, center));

@@ -15,6 +15,7 @@
  */
 
 import { looksLikeFen, isUci } from "../utils/validate.js";
+import { t } from "../i18n/index.js";
 
 const ENGINE_URL = new URL("../../vendor/stockfish/stockfish-19-lite-single.js", import.meta.url);
 
@@ -50,7 +51,7 @@ export class Engine {
       try {
         this.worker = new Worker(ENGINE_URL);
       } catch (e) {
-        reject(new Error("Impossible de démarrer Stockfish : " + e.message));
+        reject(new Error(t("Impossible de démarrer Stockfish : {detail}", { detail: e.message })));
         return;
       }
       const onBoot = (e) => {
@@ -65,7 +66,7 @@ export class Engine {
       };
       this.worker.addEventListener("message", onBoot);
       this.worker.addEventListener("error", (e) => {
-        const err = new Error("Stockfish : " + (e.message || "erreur"));
+        const err = new Error(t("Stockfish : {detail}", { detail: e.message || t("erreur") }));
         reject(err); // sans effet si le moteur avait déjà démarré…
         this.#crash(err); // …donc on libère aussi la tâche en cours et la file
       });
@@ -76,7 +77,7 @@ export class Engine {
   }
 
   send(cmd) {
-    if (/[\r\n]/.test(cmd)) throw new Error("Commande UCI invalide"); // jamais deux commandes en une
+    if (/[\r\n]/.test(cmd)) throw new Error(t("Commande UCI invalide")); // jamais deux commandes en une
     this.worker.postMessage(cmd);
   }
 
@@ -93,7 +94,7 @@ export class Engine {
     // Tout ce qui part vers Stockfish est vérifié ICI, avant la file : une position piégée (FEN suivie d'une
     // commande « quit » sur une 2e ligne, par exemple) est refusée net.
     if (!looksLikeFen(fen) || !moves.every(isUci) || !Number.isInteger(depth) || !Number.isInteger(multipv)) {
-      return Promise.reject(new Error("Position invalide : analyse refusée."));
+      return Promise.reject(new Error(t("Position invalide : analyse refusée.")));
     }
     return new Promise((resolve, reject) => {
       this.queue.push({ fen, moves, depth, nodes, multipv, owner, resolve, reject, lines: new Map() });
@@ -104,7 +105,7 @@ export class Engine {
   /** Retire de la file les requêtes de `owner` (toutes si absent) et stoppe son calcul en cours. */
   cancel(owner) {
     const mine = (job) => owner === undefined || job.owner === owner;
-    for (const job of this.queue.filter(mine)) job.reject(new DOMException("Analyse annulée", "AbortError"));
+    for (const job of this.queue.filter(mine)) job.reject(new DOMException(t("Analyse annulée"), "AbortError"));
     this.queue = this.queue.filter((job) => !mine(job));
     if (this.current && mine(this.current)) {
       this.current.cancelled = true;
@@ -154,7 +155,7 @@ export class Engine {
       clearTimeout(job.timer);
       this.current = null;
       if (job.cancelled) {
-        job.reject(new DOMException("Analyse annulée", "AbortError"));
+        job.reject(new DOMException(t("Analyse annulée"), "AbortError"));
       } else {
         const best = line.split(" ")[1];
         job.resolve({

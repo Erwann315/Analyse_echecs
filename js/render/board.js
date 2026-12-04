@@ -9,6 +9,7 @@
  */
 import { s } from "../utils/dom.js";
 import { CATEGORIES } from "../core/classify.js";
+import { t } from "../i18n/index.js";
 
 const FILES = "abcdefgh";
 export const PIECE_URL = (color, type) => new URL(`../../assets/pieces/${color}${type.toUpperCase()}.svg`, import.meta.url).href;
@@ -55,7 +56,7 @@ export function piecesFromFen(fen) {
  */
 export function renderBoard(host, o) {
   const flipped = Boolean(o.flipped);
-  const svg = s("svg", { viewBox: "0 0 80 80", role: "img", "aria-label": `Échiquier : ${o.fen}` });
+  const svg = s("svg", { viewBox: "0 0 80 80", role: "img", "aria-label": t("Échiquier : {fen}", { fen: o.fen }) });
 
   // Cases + coordonnées
   for (let r = 0; r < 8; r++) {

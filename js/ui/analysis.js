@@ -11,19 +11,20 @@ import { renderBoard, catColorVar } from "../render/board.js";
 import { renderEvalGraph } from "../render/charts.js";
 import { CATEGORIES, CATEGORY_ORDER, TAGS } from "../core/classify.js";
 import { formatEval } from "../core/evaluation.js";
-import { sanFr, moveLabel, formatClock } from "../core/game.js";
+import { sanLocal, moveLabel, formatClock } from "../core/game.js";
+import { t } from "../i18n/index.js";
 
 const EXPLAIN = {
-  brilliant: "Sacrifice brillant : du matériel donné contre un avantage durable.",
-  great: "Le seul bon coup de la position : tout autre choix coûtait très cher.",
-  best: "Le meilleur coup selon Stockfish.",
-  excellent: "Presque aussi fort que le meilleur coup.",
-  good: "Un coup correct, mais il existait mieux.",
-  book: "Un coup connu de la théorie des ouvertures.",
-  forced: "C'était le seul coup légal.",
-  inaccuracy: "Coup imprécis : une partie de l'avantage s'envole.",
-  mistake: "Erreur : la position se dégrade nettement.",
-  blunder: "Gaffe : ce coup change le cours de la partie.",
+  brilliant: t("Sacrifice brillant : du matériel donné contre un avantage durable."),
+  great: t("Le seul bon coup de la position : tout autre choix coûtait très cher."),
+  best: t("Le meilleur coup selon Stockfish."),
+  excellent: t("Presque aussi fort que le meilleur coup."),
+  good: t("Un coup correct, mais il existait mieux."),
+  book: t("Un coup connu de la théorie des ouvertures."),
+  forced: t("C'était le seul coup légal."),
+  inaccuracy: t("Coup imprécis : une partie de l'avantage s'envole."),
+  mistake: t("Erreur : la position se dégrade nettement."),
+  blunder: t("Gaffe : ce coup change le cours de la partie."),
 };
 
 let playTimer = null;
@@ -76,7 +77,7 @@ export function navigate(action) {
 function startPlay() {
   const btn = document.querySelector('[data-nav="play"]');
   btn.textContent = "⏸";
-  btn.setAttribute("aria-label", "Pause");
+  btn.setAttribute("aria-label", t("Pause"));
   if (store.get().ply >= store.get().game.plies.length) store.set({ ply: 0 });
   playTimer = setInterval(() => {
     const { ply, game } = store.get();
@@ -90,7 +91,7 @@ function stopPlay() {
   playTimer = null;
   const btn = document.querySelector('[data-nav="play"]');
   btn.textContent = "▶";
-  btn.setAttribute("aria-label", "Lecture");
+  btn.setAttribute("aria-label", t("Lecture"));
 }
 
 /* ───────────────────────── Rendu ───────────────────────── */
@@ -137,7 +138,7 @@ function showReaction({ game, analysis, ply }) {
   void wrap.offsetWidth; // force le recalcul du style : l'animation repart de zéro
   wrap.dataset.react = mate ? "mate" : cat;
   wrap.style.setProperty("--react", color);
-  mount(host, h("div", { class: "reaction", style: { "--c": color } }, mate ? "Échec et mat !" : `${CATEGORIES[cat].symbol}  ${CATEGORIES[cat].label}`));
+  mount(host, h("div", { class: "reaction", style: { "--c": color } }, mate ? t("Échec et mat !") : `${CATEGORIES[cat].symbol}  ${CATEGORIES[cat].label}`));
 }
 
 function drawBoard(state, animate) {
@@ -167,7 +168,7 @@ function drawEvalBar(state) {
   bar.dataset.side = win >= 50 ? "w" : "b";
   $(".evalbar-label", bar).textContent = ev ? formatEval(ev).replace("+", "") : "";
   bar.setAttribute("aria-valuenow", String(Math.round(win)));
-  bar.setAttribute("aria-valuetext", ev ? `Évaluation ${formatEval(ev)}` : "Non analysé");
+  bar.setAttribute("aria-valuetext", ev ? t("Évaluation {value}", { value: formatEval(ev) }) : t("Non analysé"));
 }
 
 function drawPlayers(state) {
@@ -183,7 +184,7 @@ function drawPlayers(state) {
     const clk = clockAt(color);
     return [
       h("span", { class: "chip", style: { background: color === "w" ? "#f2efe6" : "#22252b" } }),
-      h("span", { class: "name" }, name || (color === "w" ? "Blancs" : "Noirs")),
+      h("span", { class: "name" }, name || (color === "w" ? t("Blancs") : t("Noirs"))),
       elo && elo !== "?" ? h("span", { class: "elo" }, `(${elo})`) : null,
       clk != null ? h("span", { class: "clock" }, formatClock(clk, { tenths: true })) : null,
     ];
@@ -203,7 +204,7 @@ function drawMoveList(state) {
       h("li", {},
         h("button", { class: "mv", type: "button", dataset: { ply: i + 1 }, onClick: () => store.set({ ply: i + 1 }) },
           pa ? h("span", { class: "badge", dataset: { cat: pa.category }, title: CATEGORIES[pa.category].label }, CATEGORIES[pa.category].symbol) : null,
-          sanFr(p.san),
+          sanLocal(p.san),
         ),
       ),
     );
@@ -229,7 +230,7 @@ function highlightMove(state) {
 function drawSummary(state) {
   const { game, analysis } = state;
   const host = $("#summary");
-  if (!analysis) return mount(host, h("p", { class: "hint" }, "L'analyse démarre…"));
+  if (!analysis) return mount(host, h("p", { class: "hint" }, t("L'analyse démarre…")));
 
   const ring = (v) => h("div", { class: "acc-ring", style: { "--p": v ?? 0 } }, h("span", {}, v == null ? "–" : v.toFixed(1)));
   const op = analysis.opening;
@@ -240,30 +241,34 @@ function drawSummary(state) {
   ]);
 
   mount(host,
-    h("h3", { class: "card-title" }, "Précision"),
+    h("h3", { class: "card-title" }, t("Précision")),
     h("div", { class: "summary-head" },
-      h("div", {}, ring(analysis.accuracy.w), h("div", { class: "summary-name" }, game.headers.White || "Blancs")),
+      h("div", {}, ring(analysis.accuracy.w), h("div", { class: "summary-name" }, game.headers.White || t("Blancs"))),
       h("span", { class: "summary-vs" }, "vs"),
-      h("div", {}, ring(analysis.accuracy.b), h("div", { class: "summary-name" }, game.headers.Black || "Noirs")),
+      h("div", {}, ring(analysis.accuracy.b), h("div", { class: "summary-name" }, game.headers.Black || t("Noirs"))),
     ),
     op ? h("p", { class: "summary-opening" }, `${op.eco} · ${op.name}`) : null,
     h("div", { class: "cat-table" }, rows),
-    h("p", { class: "hint" }, `Perte moyenne : ${analysis.acpl.w} / ${analysis.acpl.b} centipions · profondeur ${analysis.depth} · ${(analysis.durationMs / 1000).toFixed(0)} s`),
-    h("a", { class: "btn btn-primary", href: "#/defi" }, "Rejouer les moments clés"),
+    h("p", { class: "hint" }, t("Perte moyenne : {w} / {b} centipions · profondeur {depth} · {sec} s", { w: analysis.acpl.w, b: analysis.acpl.b, depth: analysis.depth, sec: (analysis.durationMs / 1000).toFixed(0) })),
+    h("a", { class: "btn btn-primary", href: "#/defi" }, t("Rejouer les moments clés")),
   );
 }
 
 function drawInsight(state) {
   const { game, analysis, ply } = state;
   const host = $("#move-insight");
-  if (ply === 0) return mount(host, h("p", { class: "insight-text" }, "Position de départ. Utilisez ← → pour parcourir la partie."));
+  if (ply === 0) return mount(host, h("p", { class: "insight-text" }, t("Position de départ. Utilisez ← → pour parcourir la partie.")));
 
   const p = game.plies[ply - 1];
   const pa = analysis?.plies[ply - 1];
   const label = moveLabel(p);
-  if (!pa) return mount(host, h("div", { class: "insight-head" }, label), h("p", { class: "insight-text" }, "Analyse en attente…"));
+  if (!pa) return mount(host, h("div", { class: "insight-head" }, label), h("p", { class: "insight-text" }, t("Analyse en attente…")));
 
   const cat = CATEGORIES[pa.category];
+  const winVars = { before: Math.round(pa.winBefore), after: Math.round(pa.winAfter) };
+  const winText = p.timeSpent != null
+    ? t("Chances de gain : {before} % → {after} % · {time} s de réflexion", { ...winVars, time: p.timeSpent.toFixed(1) })
+    : t("Chances de gain : {before} % → {after} %", winVars);
   const showBest = pa.bestSan && pa.bestUci !== p.uci && !["book", "forced"].includes(pa.category);
   mount(host,
     h("div", { class: "insight-head" },
@@ -272,11 +277,11 @@ function drawInsight(state) {
       h("span", { class: "insight-eval" }, formatEval(pa.evalAfter)),
     ),
     h("p", { class: "insight-text" }, EXPLAIN[pa.category]),
-    pa.tags.length ? h("p", { class: "insight-text" }, h("b", {}, pa.tags.map((t) => TAGS[t]).join(" · "))) : null,
+    pa.tags.length ? h("p", { class: "insight-text" }, h("b", {}, pa.tags.map((tag) => TAGS[tag]).join(" · "))) : null,
     ...(pa.explanations || []).map((e) => h("p", { class: "insight-why" }, e.text)),
-    h("p", { class: "insight-text" }, `Chances de gain : ${Math.round(pa.winBefore)} % → ${Math.round(pa.winAfter)} %`, p.timeSpent != null ? ` · ${p.timeSpent.toFixed(1)} s de réflexion` : ""),
-    showBest ? h("p", { class: "insight-text" }, "Meilleur coup : ", h("b", {}, sanFr(pa.bestSan))) : null,
-    showBest && pa.bestPvSan.length > 1 ? h("p", { class: "insight-pv" }, "Suite : " + pa.bestPvSan.map(sanFr).join(" ")) : null,
+    h("p", { class: "insight-text" }, winText),
+    showBest ? h("p", { class: "insight-text" }, t("Meilleur coup :") + " ", h("b", {}, sanLocal(pa.bestSan))) : null,
+    showBest && pa.bestPvSan.length > 1 ? h("p", { class: "insight-pv" }, t("Suite : {line}", { line: pa.bestPvSan.map(sanLocal).join(" ") })) : null,
   );
 }
 
