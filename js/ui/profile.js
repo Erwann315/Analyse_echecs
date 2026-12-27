@@ -1,6 +1,7 @@
 /**
  * Écran Profil : bilan multi-parties d'un joueur Chess.com / Lichess,
- * + analyse en LOT des N dernières parties pour nourrir le Coach.
+ * + analyse en LOT des parties CHOISIES (filtres + cases à cocher) pour nourrir le Coach,
+ * résumée par statistique : moyenne, médiane, max et min.
  */
 import { $, h, mount, toast, formatDate } from "../utils/dom.js";
 import { store } from "../state/store.js";
@@ -10,12 +11,16 @@ import { estimateElo } from "../stats/eloEstimate.js";
 import { parseGame } from "../core/game.js";
 import { analyzeGame } from "../core/analyzer.js";
 import { lineChart } from "../render/charts.js";
+import { loadFilters, saveFilters, filterGames, summarizeGames, RESULTS, PERIODS } from "../stats/batchSelect.js";
 import { kpi } from "./stats.js";
 import { t } from "../i18n/index.js";
 
 let batch = null; // AbortController de l'analyse en lot
 let batchUser = null; // pseudo analysé par le lot en cours
 let onOpenGame = () => {};
+let filters = loadFilters();
+let unchecked = new Set(); // parties décochées à la main (indices dans profile.games)
+let uncheckedFor = null; // profil auquel `unchecked` se rapporte
 
 export function initProfile({ openGame }) {
   onOpenGame = openGame;
@@ -72,6 +77,7 @@ function render(state) {
       kpi(t("Elo estimé"), elo ? `${elo.value}` : "–", elo ? `${elo.low} – ${elo.high} · ${{ faible: t("fiabilité faible"), moyenne: t("fiabilité moyenne"), bonne: t("fiabilité bonne") }[elo.confidence] ?? elo.confidence}` : ""),
     ),
     batchCard(p),
+    summaryCard(p, perGame),
     h("div", { class: "stats-grid" },
       h("div", { class: "card span-2" },
         h("h3", { class: "card-title" }, t("Évolution du classement") + (st.mainTimeClass ? " · " + (st.byTimeClass[0]?.label ?? "") : "")),
@@ -93,7 +99,7 @@ function render(state) {
       h("div", { class: "card span-2" },
         h("h3", { class: "card-title" }, t("Vos ouvertures")),
         st.openings.length
-          ? h("table", { class: "table" },
+          ? h("div", { class: "table-scroll" }, h("table", { class: "table" },
               h("thead", {}, h("tr", {}, h("th", {}, t("Ouverture")), h("th", {}, t("Parties")), h("th", {}, t("Résultats")), h("th", {}, t("Score")), h("th", {}, t("Blancs")), h("th", {}, t("Noirs")))),
               h("tbody", {}, st.openings.map((o) => h("tr", {},
                 h("td", {}, o.name), h("td", { class: "num" }, String(o.n)), h("td", {}, wdl(o)),
@@ -101,7 +107,7 @@ function render(state) {
                 h("td", { class: "num" }, o.byColor.w.n ? pct(o.byColor.w.score) : "–"),
                 h("td", { class: "num" }, o.byColor.b.n ? pct(o.byColor.b.score) : "–"),
               ))),
-            )
+            ))
           : h("p", { class: "hint" }, t("Ouvertures non renseignées dans ces parties.")),
       ),
       h("div", { class: "card" },
@@ -119,36 +125,145 @@ function render(state) {
           )
         : null,
     ),
-    h("div", { class: "card" },
-      h("h3", { class: "card-title" }, t("Parties")),
-      h("ul", { class: "game-list tall" }, p.games.map((g) =>
-        h("li", {}, h("button", { class: "game-item", type: "button", onClick: () => onOpenGame(g.pgn, p.platform, g.color) },
-          h("span", { class: "res", dataset: { r: g.result } }),
-          h("span", {}, h("span", { class: "players" }, `${g.white} (${g.whiteElo ?? "?"}) – ${g.black} (${g.blackElo ?? "?"})`), h("br"), h("span", { class: "meta" }, `${dateFmt(g.date)} · ${Object.hasOwn(TIME_CLASS_FR, g.timeClass) ? TIME_CLASS_FR[g.timeClass] : g.timeClass}`)),
-          h("span", { class: "meta" }, t("Analyser")),
+  );
+}
+
+const tcLabel = (tc) => (Object.hasOwn(TIME_CLASS_FR, tc) ? TIME_CLASS_FR[tc] : tc || "?");
+
+/** Moyenne, médiane, max et min de chaque statistique importante des parties analysées. */
+function summaryCard(p, perGame) {
+  const rows = summarizeGames(perGame);
+  if (!rows.length) return null;
+  const analyzed = p.analyzed;
+  const fmt = (stat, v, exact) => (Number.isInteger(v) && exact ? String(v) : v.toFixed(stat.digits)) + stat.unit;
+  // Max / min : un lien vers la partie concernée, coloré si la statistique a un « bon » sens.
+  const extreme = (stat, sum, kind) => {
+    const v = sum[kind], a = analyzed[sum[kind + "At"]];
+    const tone = stat.better == null || sum.max === sum.min ? "" : (kind === "max") === (stat.better === "high") ? " good" : " bad";
+    return h("td", { class: "num" + tone },
+      h("button", { class: "cell-link", type: "button", title: t("Ouvrir la partie du {date}", { date: formatDate(a.meta.date, { day: "numeric", month: "short" }) }),
+        onClick: () => onOpenGame(a.meta.pgn, p.platform, a.meta.color) }, fmt(stat, v, true)));
+  };
+  return h("div", { class: "card summary" },
+    h("h3", { class: "card-title" }, t("Vos statistiques sur {n} parties analysées", { n: perGame.length })),
+    h("p", { class: "hint" }, t("Médiane : la valeur du milieu, moins sensible qu'une moyenne à une partie exceptionnelle. Cliquez sur un max ou un min pour ouvrir la partie.")),
+    h("div", { class: "table-scroll" },
+      h("table", { class: "table summary-table" },
+        h("thead", {}, h("tr", {},
+          h("th", { scope: "col" }, t("Statistique")),
+          h("th", { scope: "col", class: "num" }, t("Moyenne")),
+          h("th", { scope: "col", class: "num" }, t("Médiane")),
+          h("th", { scope: "col", class: "num" }, t("Max")),
+          h("th", { scope: "col", class: "num" }, t("Min")),
         )),
-      )),
+        h("tbody", {}, rows.map(({ stat, sum }) => h("tr", {},
+          h("th", { scope: "row" }, stat.label, sum.n < perGame.length ? h("span", { class: "hint" }, " · " + t("{n} parties", { n: sum.n })) : null),
+          h("td", { class: "num" }, fmt(stat, sum.mean, false)),
+          h("td", { class: "num" }, fmt(stat, sum.median, false)),
+          extreme(stat, sum, "max"),
+          extreme(stat, sum, "min"),
+        ))),
+      ),
     ),
   );
 }
 
+/** Cases « pilule » : une case à cocher stylée, accessible au clavier. */
+const toggle = (label, checked, onChange, type = "checkbox", name) =>
+  h("label", { class: "toggle" }, h("input", { type, name, checked, onChange: (e) => onChange(e.target.checked) }), h("span", {}, label));
+
 function batchCard(p) {
+  const key = `${p.platform}:${p.user}`;
+  if (uncheckedFor !== key) { unchecked = new Set(); uncheckedFor = key; }
   const done = p.analyzed?.length ?? 0;
+  const tcs = [...new Set(p.games.map((g) => g.timeClass))];
+  const nOf = (pred) => p.games.filter(pred).length;
+  const set = (patch) => { filters = { ...filters, ...patch }; saveFilters(filters); refresh(); };
+
+  const head = h("p", { class: "batch-count", "aria-live": "polite" });
+  const list = h("ul", { class: "pick-list" });
+  const go = h("button", { class: "btn btn-primary", type: "button", id: "batch-go" });
+
+  let matched = [];
+  const selected = () => matched.filter((i) => !unchecked.has(i));
+  // Compteur et bouton seulement : cocher une partie ne redessine pas la liste (le focus et le défilement restent en place).
+  function count() {
+    const k = selected().length, total = p.games.length;
+    head.textContent = (matched.length === 1 ? t("1 partie correspond sur {total} chargées", { total }) : t("{n} parties correspondent sur {total} chargées", { n: matched.length, total }))
+      + " · " + (k === 1 ? t("1 cochée") : t("{k} cochées", { k }));
+    if (!batch) {
+      go.disabled = !k;
+      go.textContent = k === 1 ? t("Analyser 1 partie") : t("Analyser {n} parties", { n: k });
+    }
+  }
+  function refresh() {
+    matched = filterGames(p.games, filters);
+    const acc = new Map((p.analyzed ?? []).map((a) => [a.meta, a.accuracy]));
+    mount(list, matched.length
+      ? matched.map((i) => pickRow(p, i, !unchecked.has(i), acc.get(p.games[i]), (on, row) => {
+          on ? unchecked.delete(i) : unchecked.add(i);
+          row.classList.toggle("is-off", !on);
+          count();
+        }))
+      : h("li", { class: "hint" }, t("Aucune partie ne correspond : élargissez la période ou cochez d'autres cadences.")));
+    count();
+  }
+  go.addEventListener("click", () => (batch ? batch.abort() : runBatch(selected())));
+
   const card = h("div", { class: "card batch" },
     h("div", {},
       h("h3", { class: "card-title" }, t("Analyse approfondie du profil")),
       h("p", { class: "hint" }, done
         ? t("{n} parties analysées par Stockfish. Le Coach peut maintenant faire un diagnostic sur l'ensemble (onglet Coach → « Mon profil »).", { n: done })
-        : t("Stockfish analyse vos dernières parties (mode rapide) pour calculer votre précision moyenne, un Elo estimé plus fiable et vos faiblesses récurrentes.")),
+        : t("Choisissez les parties : Stockfish les analyse (mode rapide) pour calculer vos statistiques, un Elo estimé plus fiable et vos faiblesses récurrentes.")),
     ),
-    h("div", { class: "row" },
-      h("select", { class: "input", id: "batch-n", "aria-label": t("Nombre de parties") }, [5, 10, 20].map((n) => h("option", { value: n, selected: n === 10 }, t("{n} parties", { n })))),
-      h("button", { class: "btn btn-primary", type: "button", id: "batch-go", onClick: () => runBatch(Number($("#batch-n").value)) }, done ? t("Relancer") : t("Lancer l'analyse")),
+    h("div", { class: "batch-filters" },
+      h("fieldset", {}, h("legend", {}, t("Cadences")),
+        h("div", { class: "toggles" }, tcs.map((tc) => toggle(`${tcLabel(tc)} · ${nOf((g) => g.timeClass === tc)}`, !filters.excludedTc.includes(tc),
+          (on) => set({ excludedTc: on ? filters.excludedTc.filter((x) => x !== tc) : [...filters.excludedTc, tc] }))))),
+      h("fieldset", {}, h("legend", {}, t("Résultat")),
+        h("div", { class: "toggles" }, RESULTS.map((r) => toggle({ win: t("Victoires"), draw: t("Nulles"), loss: t("Défaites") }[r], filters.results.includes(r),
+          (on) => set({ results: on ? [...filters.results, r] : filters.results.filter((x) => x !== r) }))))),
+      h("fieldset", {}, h("legend", {}, t("Couleur")),
+        h("div", { class: "toggles" }, [["both", t("Les deux")], ["w", t("Blancs")], ["b", t("Noirs")]].map(([c, label]) =>
+          toggle(label, filters.color === c, () => set({ color: c }), "radio", "batch-color")))),
+      h("label", { class: "field" }, h("span", { class: "field-label" }, t("Période")),
+        h("select", { class: "input", onChange: (e) => set({ days: Number(e.target.value) }) },
+          PERIODS.map((d) => h("option", { value: d, selected: d === filters.days },
+            d ? t("{n} derniers jours", { n: d }) : t("Toutes les parties chargées"))))),
     ),
+    h("div", { class: "batch-head" }, head,
+      h("div", { class: "row" },
+        h("button", { class: "btn btn-ghost btn-sm", type: "button", onClick: () => { unchecked = new Set(); refresh(); } }, t("Tout cocher")),
+        h("button", { class: "btn btn-ghost btn-sm", type: "button", onClick: () => { unchecked = new Set(matched); refresh(); } }, t("Tout décocher")),
+      ),
+    ),
+    list,
+    h("div", { class: "batch-go" }, go),
     h("div", { class: "progress-bar", id: "batch-bar", hidden: true }, h("div", { class: "progress-fill" })),
     h("p", { class: "progress-detail", id: "batch-detail" }),
   );
+  if (batch) go.textContent = t("Annuler");
+  refresh();
   return card;
+}
+
+/** Une partie de la liste : case à cocher, résultat, adversaires, date, cadence, précision si déjà analysée. */
+function pickRow(p, i, on, accuracy, onToggle) {
+  const g = p.games[i];
+  const date = formatDate(g.date, { day: "numeric", month: "short", year: "numeric" });
+  return h("li", { class: "pick" + (on ? "" : " is-off") },
+    h("label", { class: "pick-main" },
+      h("input", { type: "checkbox", checked: on, onChange: (e) => onToggle(e.target.checked, e.target.closest(".pick")), "aria-label": t("Inclure la partie du {date}", { date }) }),
+      h("span", { class: "res", dataset: { r: g.result } }),
+      h("span", {},
+        h("span", { class: "players" }, `${g.white} (${g.whiteElo ?? "?"}) – ${g.black} (${g.blackElo ?? "?"})`), h("br"),
+        h("span", { class: "meta" }, `${date} · ${tcLabel(g.timeClass)} · ${g.color === "w" ? t("Blancs") : t("Noirs")}`),
+      ),
+      accuracy != null ? h("span", { class: "num acc", title: t("Précision") }, `${accuracy.toFixed(1)} %`) : null,
+    ),
+    h("button", { class: "btn btn-ghost btn-sm", type: "button", onClick: () => onOpenGame(g.pgn, p.platform, g.color) }, t("Ouvrir")),
+  );
 }
 
 /**
@@ -160,7 +275,7 @@ function saveAnalyzed(p, analyzed) {
   if (now?.user === p.user && now?.platform === p.platform) store.set({ profile: { ...now, analyzed } });
 }
 
-async function runBatch(n) {
+async function runBatch(indices) {
   const state = store.get();
   const p = state.profile;
   if (!p || batch) return;
@@ -170,10 +285,9 @@ async function runBatch(n) {
   const btn = $("#batch-go");
   bar.hidden = false;
   btn.textContent = t("Annuler");
-  btn.onclick = () => batch?.abort();
   document.dispatchEvent(new CustomEvent("analyse:engine", { detail: { busy: true, label: t("analyse du profil…") } }));
 
-  const picked = p.games.slice(0, n);
+  const picked = indices.map((i) => p.games[i]).filter(Boolean);
   const analyzed = [];
   try {
     for (let k = 0; k < picked.length; k++) {
@@ -192,7 +306,7 @@ async function runBatch(n) {
           detail.textContent = t("Partie {k} / {n} · position {d} / {total}", { k: k + 1, n: picked.length, d, total });
         },
       });
-      analyzed.push({ game, analysis, color: g.color, meta: g });
+      analyzed.push({ game, analysis, color: g.color, meta: g, accuracy: analysis.accuracy[g.color] });
     }
     saveAnalyzed(p, analyzed);
     toast(t("{n} parties analysées : le Coach a mis à jour votre diagnostic.", { n: analyzed.length }));
@@ -200,10 +314,11 @@ async function runBatch(n) {
     if (e.name !== "AbortError") toast(e.message || t("L'analyse en lot a échoué."), { kind: "error" });
     else toast(t("Analyse du profil annulée."));
     // On garde aussi les parties déjà analysées lors d'un lot précédent : annuler ne doit rien effacer.
-    if (analyzed.length) saveAnalyzed(p, [...analyzed, ...(p.analyzed ?? []).slice(analyzed.length)]);
-    else if (store.get().route === "profil") render(store.get());
+    if (analyzed.length) saveAnalyzed(p, [...analyzed, ...(p.analyzed ?? []).filter((a) => !analyzed.some((b) => b.meta === a.meta))]);
   } finally {
     batch = null;
     document.dispatchEvent(new CustomEvent("analyse:engine", { detail: { busy: false, label: t("prêt") } }));
+    // Redessine APRÈS batch = null : sinon le bouton resterait sur « Annuler ».
+    if (store.get().route === "profil") render(store.get());
   }
 }

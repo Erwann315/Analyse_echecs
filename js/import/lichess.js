@@ -16,7 +16,7 @@ const playerName = (p) =>
 const rating = (p) => (Number.isInteger(p?.rating) && p.rating > 0 && p.rating < 4000 ? p.rating : null);
 
 /** @returns {Promise<import("./chesscom.js").RemoteGame[]>} */
-export async function fetchLichessGames(username, { limit = 50, signal } = {}) {
+export async function fetchLichessGames(username, { limit = 100, signal } = {}) {
   const user = username.trim();
   if (!USER_RE.test(user)) throw new Error(t("Pseudo invalide."));
 

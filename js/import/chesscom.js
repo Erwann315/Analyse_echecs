@@ -62,7 +62,7 @@ async function getJson(url, { signal, retries = 2 } = {}) {
  * Récupère les `limit` dernières parties standard d'un joueur.
  * @returns {Promise<RemoteGame[]>}
  */
-export async function fetchChessComGames(username, { limit = 50, signal } = {}) {
+export async function fetchChessComGames(username, { limit = 100, signal } = {}) {
   const user = username.trim();
   if (!USER_RE.test(user)) throw new Error(t("Pseudo invalide."));
   const lower = user.toLowerCase();

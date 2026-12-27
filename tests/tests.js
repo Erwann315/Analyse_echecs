@@ -22,6 +22,7 @@ import { boardColors, HEX } from "../js/utils/boardThemes.js";
 import { h } from "../js/utils/dom.js";
 import { estimateElo, eloFromAccuracy } from "../js/stats/eloEstimate.js";
 import { computeProfileStats, openingOf } from "../js/stats/profileStats.js";
+import { filterGames, summarize, summarizeGames, loadFilters, DEFAULT_FILTERS } from "../js/stats/batchSelect.js";
 import { Chess } from "../vendor/chess.js";
 import { t, domTexts } from "../js/i18n/index.js";
 
@@ -166,6 +167,35 @@ test("profil : score, couleurs et ouvertures (Queen's / King's)", () => {
   const g = (result, color) => ({ result, color, timeClass: "blitz", date: new Date(), pgn: '[ECOUrl "https://www.chess.com/openings/Queens-Pawn-Opening"]', termination: "resigned", myRating: 1500 });
   const s = computeProfileStats([g("win", "w"), g("loss", "b"), g("draw", "w")]);
   eq([s.total.n, s.total.win, s.total.loss], [3, 1, 1]); near(s.total.score, 50, 1e-9); eq(openingOf(g().pgn), "Queen's Pawn Opening");
+});
+
+test("profil : choix des parties (cadence, période, couleur, résultat, sans maximum)", () => {
+  const now = Date.UTC(2026, 11, 26);
+  const day = 86_400_000;
+  const g = (timeClass, ago, color, result) => ({ timeClass, color, result, date: new Date(now - ago * day) });
+  const games = [g("blitz", 1, "w", "win"), g("bullet", 2, "b", "loss"), g("rapid", 10, "w", "draw"), g("blitz", 40, "b", "win"), g("blitz", 100, "w", "loss")];
+  const f = (patch) => filterGames(games, { ...DEFAULT_FILTERS, results: ["win", "draw", "loss"], ...patch }, now);
+  eq(f({}), [0, 1, 2, 3, 4]);
+  eq(f({ excludedTc: ["bullet"] }), [0, 2, 3, 4], "sans bullet");
+  eq(f({ days: 30 }), [0, 1, 2], "30 jours");
+  eq(f({ color: "b" }), [1, 3], "Noirs");
+  eq(f({ results: ["loss"] }), [1, 4], "défaites");
+});
+test("profil : moyenne, médiane (paire et impaire), max, min et partie concernée", () => {
+  const s = summarize([{ v: 80, at: 0 }, { v: null, at: 1 }, { v: 60, at: 2 }, { v: 90, at: 3 }, { v: 70, at: 4 }]);
+  eq([s.n, s.mean, s.median, s.max, s.maxAt, s.min, s.minAt], [4, 75, 75, 90, 3, 60, 2]);
+  eq(summarize([{ v: 3, at: 0 }, { v: 1, at: 1 }, { v: 2, at: 2 }]).median, 2);
+  eq(summarize([{ v: NaN, at: 0 }]), null, "aucune valeur");
+  const one = { accuracy: 81.5, acpl: 40, counts: { blunder: 1 }, misses: 0, bestStreak: 6, byPhase: { opening: { accuracy: 90 }, middlegame: { accuracy: null }, endgame: { accuracy: null } }, time: null, bookExitMove: 7, moves: 30, opponentRating: 1500 };
+  const keys = summarizeGames([one, { ...one, accuracy: 70.5, counts: {} }]).map((r) => r.stat.key);
+  ok(keys.includes("accuracy") && keys.includes("blunder") && !keys.includes("time") && !keys.includes("endgame"), "statistiques sans valeur omises");
+});
+test("profil : filtres mémorisés relus comme non fiables", () => {
+  const KEY = "analyse:profile-filters", saved = localStorage.getItem(KEY);
+  localStorage.setItem(KEY, JSON.stringify({ excludedTc: ["bullet", 5, "x".repeat(99)], days: 12, color: "<b>", results: ["loss", "__proto__"] }));
+  const f = loadFilters();
+  eq([f.excludedTc, f.days, f.color, f.results], [["bullet"], 0, "both", ["loss"]]);
+  saved == null ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, saved);
 });
 
 /* ───────── sécurité : stockage, partage, DOM, couleurs ───────── */
@@ -362,7 +392,7 @@ test("analyse express : une seule ligne par position, jamais de « coup unique �
 const I18N_MODULES = [
   "main", "core/analyzer", "core/classify", "core/engine", "core/evaluation", "core/game", "core/pgnExport", "core/tactics",
   "import/chesscom", "import/lichess", "render/board", "render/charts", "state/store",
-  "stats/coach", "stats/eloEstimate", "stats/gameStats", "stats/profileStats",
+  "stats/batchSelect", "stats/coach", "stats/eloEstimate", "stats/gameStats", "stats/profileStats",
   "three/hero", "three/pieces", "training/deck", "training/moments",
   "ui/analysis", "ui/boardInput", "ui/challenge", "ui/coach", "ui/home", "ui/profile", "ui/stats", "ui/training", "ui/video",
   "utils/boardThemes", "utils/dom", "utils/fonts", "utils/history", "utils/share", "utils/storage", "utils/validate",
