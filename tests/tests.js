@@ -22,7 +22,7 @@ import { boardColors, HEX } from "../js/utils/boardThemes.js";
 import { h } from "../js/utils/dom.js";
 import { estimateElo, eloFromAccuracy } from "../js/stats/eloEstimate.js";
 import { computeProfileStats, openingOf } from "../js/stats/profileStats.js";
-import { filterGames, summarize, summarizeGames, loadFilters, DEFAULT_FILTERS } from "../js/stats/batchSelect.js";
+import { filterGames, summarize, summarizeGames, loadFilters, DEFAULT_FILTERS, trend, toCsv } from "../js/stats/batchSelect.js";
 import { Chess } from "../vendor/chess.js";
 import { t, domTexts } from "../js/i18n/index.js";
 
@@ -180,6 +180,13 @@ test("profil : choix des parties (cadence, période, couleur, résultat, sans ma
   eq(f({ days: 30 }), [0, 1, 2], "30 jours");
   eq(f({ color: "b" }), [1, 3], "Noirs");
   eq(f({ results: ["loss"] }), [1, 4], "défaites");
+});
+test("profil : tendance (récentes − anciennes) et export CSV sans formule injectée", () => {
+  const d = (v, date) => ({ v, date });
+  eq(trend([d(1, 1), d(2, 2), d(3, 3)]), null, "moins de 4 parties");
+  eq(trend([d(90, 4), d(10, 1), d(20, 2), d(50, 3), d(80, 5)]), { delta: 85 - 15, half: 2 }, "triées par date, milieu écarté");
+  const csv = toCsv(["a", "b"], [["=HYPERLINK(1)", 1.5], ["x;y", -2], ['say "hi"', null]], { sep: ";", decimal: "," });
+  eq(csv, 'a;b\r\n\'=HYPERLINK(1);1,5\r\n"x;y";-2\r\n"say ""hi""";\r\n');
 });
 test("profil : moyenne, médiane (paire et impaire), max, min et partie concernée", () => {
   const s = summarize([{ v: 80, at: 0 }, { v: null, at: 1 }, { v: 60, at: 2 }, { v: 90, at: 3 }, { v: 70, at: 4 }]);

@@ -96,9 +96,40 @@ export const BATCH_STATS = [
   { key: "opp", label: t("Elo de l'adversaire"), unit: "", digits: 0, better: null, get: (s) => s.opponentRating },
 ];
 
-/** Une ligne par statistique : { stat, sum } ; les statistiques sans aucune valeur sont omises. */
-export function summarizeGames(perGame) {
+/**
+ * Tendance : moyenne de la moitié la plus RÉCENTE des parties moins celle de la moitié la plus ancienne
+ * (la partie du milieu est écartée si le nombre est impair). `items` : [{ v, date }]. null sous 4 valeurs.
+ */
+export function trend(items) {
+  const xs = items.filter((x) => typeof x.v === "number" && Number.isFinite(x.v)).sort((a, b) => a.date - b.date);
+  if (xs.length < 4) return null;
+  const half = xs.length >> 1;
+  const mean = (arr) => arr.reduce((s, x) => s + x.v, 0) / arr.length;
+  return { delta: mean(xs.slice(-half)) - mean(xs.slice(0, half)), half };
+}
+
+/**
+ * Une ligne par statistique : { stat, sum, trend } ; les statistiques sans aucune valeur sont omises.
+ * `dates[i]` : date (nombre) de la partie perGame[i], pour la tendance.
+ */
+export function summarizeGames(perGame, dates = []) {
   return BATCH_STATS
-    .map((stat) => ({ stat, sum: summarize(perGame.map((s, at) => ({ v: stat.get(s), at }))) }))
+    .map((stat) => {
+      const vals = perGame.map((s, at) => ({ v: stat.get(s), at, date: +dates[at] || 0 }));
+      return { stat, sum: summarize(vals), trend: dates.length ? trend(vals) : null };
+    })
     .filter((row) => row.sum);
+}
+
+/**
+ * Tableur (CSV) : une ligne par partie. `sep` « ; » et virgule décimale pour le français / l'espagnol (Excel).
+ * Une cellule qui commence par = + - @ est préfixée d'une apostrophe : pas de formule injectée par un pseudo.
+ */
+export function toCsv(header, rows, { sep = ",", decimal = "." } = {}) {
+  const cell = (v) => {
+    let s = v == null ? "" : typeof v === "number" ? String(v).replace(".", decimal) : String(v);
+    if (typeof v !== "number" && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return /["\n\r]/.test(s) || s.includes(sep) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return [header, ...rows].map((r) => r.map(cell).join(sep)).join("\r\n") + "\r\n";
 }

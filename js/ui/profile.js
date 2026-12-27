@@ -11,9 +11,10 @@ import { estimateElo } from "../stats/eloEstimate.js";
 import { parseGame } from "../core/game.js";
 import { analyzeGame } from "../core/analyzer.js";
 import { lineChart } from "../render/charts.js";
-import { loadFilters, saveFilters, filterGames, summarizeGames, RESULTS, PERIODS } from "../stats/batchSelect.js";
+import { loadFilters, saveFilters, filterGames, summarizeGames, toCsv, BATCH_STATS, RESULTS, PERIODS } from "../stats/batchSelect.js";
+import { downloadText } from "../core/pgnExport.js";
 import { kpi } from "./stats.js";
-import { t } from "../i18n/index.js";
+import { t, lang } from "../i18n/index.js";
 
 let batch = null; // AbortController de l'analyse en lot
 let batchUser = null; // pseudo analysé par le lot en cours
@@ -21,6 +22,7 @@ let onOpenGame = () => {};
 let filters = loadFilters();
 let unchecked = new Set(); // parties décochées à la main (indices dans profile.games)
 let uncheckedFor = null; // profil auquel `unchecked` se rapporte
+let segment = "all"; // parties prises en compte dans le tableau des statistiques
 
 export function initProfile({ openGame }) {
   onOpenGame = openGame;
@@ -59,6 +61,11 @@ function render(state) {
   const accs = perGame.map((x) => x.accuracy).filter((x) => x != null);
   const avgAcc = accs.length ? accs.reduce((s, x) => s + x, 0) / accs.length : null;
   const dateFmt = (d) => formatDate(d, { day: "numeric", month: "short" });
+  // Du plus ancien au plus récent : la courbe se lit de gauche à droite.
+  const accPoints = analyzed
+    .map((a, i) => ({ x: +a.meta.date, y: perGame[i].accuracy, title: `${perGame[i].accuracy?.toFixed(1)} % — ${dateFmt(a.meta.date)}` }))
+    .filter((pt) => pt.y != null)
+    .sort((a, b) => a.x - b.x);
 
   mount(root,
     h("header", { class: "screen-head" },
@@ -118,10 +125,10 @@ function render(state) {
         h("h3", { class: "card-title" }, t("Comment vous perdez")),
         h("ul", { class: "plain-list" }, st.lossesBy.map((t) => h("li", {}, t.label, h("b", { class: "num" }, String(t.n))))),
       ),
-      perGame.length >= 2
+      accPoints.length >= 2
         ? h("div", { class: "card span-2" },
             h("h3", { class: "card-title" }, t("Précision partie après partie")),
-            h("div", { class: "chart-wrap" }, lineChart(perGame.map((g, i) => ({ x: i, y: g.accuracy ?? 0, title: `${(g.accuracy ?? 0).toFixed(1)} %` })))),
+            h("div", { class: "chart-wrap" }, lineChart(accPoints)),
           )
         : null,
     ),
@@ -130,42 +137,92 @@ function render(state) {
 
 const tcLabel = (tc) => (Object.hasOwn(TIME_CLASS_FR, tc) ? TIME_CLASS_FR[tc] : tc || "?");
 
-/** Moyenne, médiane, max et min de chaque statistique importante des parties analysées. */
+const SEGMENTS = [["all", t("Toutes")], ["w", t("Blancs")], ["b", t("Noirs")], ["win", t("Victoires")], ["draw", t("Nulles")], ["loss", t("Défaites")]];
+const inSegment = (a, seg) => seg === "all" || a.meta.color === seg || a.meta.result === seg;
+
+/**
+ * Moyenne, médiane, max, min et tendance de chaque statistique importante des parties analysées,
+ * sur toutes les parties ou seulement les Blancs, les Noirs, les victoires… (pilules au-dessus du tableau).
+ */
 function summaryCard(p, perGame) {
-  const rows = summarizeGames(perGame);
-  if (!rows.length) return null;
-  const analyzed = p.analyzed;
+  const all = p.analyzed ?? [];
+  if (!perGame.length) return null;
+  const nIn = (seg) => all.filter((a) => inSegment(a, seg)).length;
+  if (!nIn(segment)) segment = "all";
+  const body = h("div", { class: "table-scroll" });
+  // Changer de pilule ne redessine que le tableau : le focus reste sur la pilule.
+  const show = () => {
+    const idx = all.flatMap((a, i) => (inSegment(a, segment) ? [i] : []));
+    mount(body, statsTable(p, idx.map((i) => all[i]), idx.map((i) => perGame[i])));
+  };
+  const card = h("div", { class: "card summary" },
+    h("div", { class: "summary-head" },
+      h("h3", { class: "card-title" }, t("Vos statistiques sur {n} parties analysées", { n: perGame.length })),
+      h("button", { class: "btn btn-ghost btn-sm", type: "button", onClick: () => exportCsv(p, all, perGame) }, t("Exporter (CSV)")),
+    ),
+    h("p", { class: "hint" }, t("Médiane : la valeur du milieu, moins sensible qu'une moyenne à une partie exceptionnelle. Tendance : vos parties les plus récentes comparées aux plus anciennes. Cliquez sur un max ou un min pour ouvrir la partie.")),
+    perGame.length >= 2
+      ? h("fieldset", { class: "summary-segs" }, h("legend", { class: "field-label" }, t("Parties prises en compte")),
+          h("div", { class: "toggles" }, SEGMENTS.filter(([seg]) => nIn(seg)).map(([seg, label]) =>
+            toggle(`${label} · ${nIn(seg)}`, seg === segment, () => { segment = seg; show(); }, "radio", "summary-seg"))))
+      : null,
+    body,
+  );
+  show();
+  return card;
+}
+
+function statsTable(p, analyzed, perGame) {
+  const rows = summarizeGames(perGame, analyzed.map((a) => +a.meta.date));
   const fmt = (stat, v, exact) => (Number.isInteger(v) && exact ? String(v) : v.toFixed(stat.digits)) + stat.unit;
+  const tone = (stat, up) => (stat.better == null ? "" : up === (stat.better === "high") ? " good" : " bad");
   // Max / min : un lien vers la partie concernée, coloré si la statistique a un « bon » sens.
   const extreme = (stat, sum, kind) => {
     const v = sum[kind], a = analyzed[sum[kind + "At"]];
-    const tone = stat.better == null || sum.max === sum.min ? "" : (kind === "max") === (stat.better === "high") ? " good" : " bad";
-    return h("td", { class: "num" + tone },
+    return h("td", { class: "num" + (sum.max === sum.min ? "" : tone(stat, kind === "max")) },
       h("button", { class: "cell-link", type: "button", title: t("Ouvrir la partie du {date}", { date: formatDate(a.meta.date, { day: "numeric", month: "short" }) }),
         onClick: () => onOpenGame(a.meta.pgn, p.platform, a.meta.color) }, fmt(stat, v, true)));
   };
-  return h("div", { class: "card summary" },
-    h("h3", { class: "card-title" }, t("Vos statistiques sur {n} parties analysées", { n: perGame.length })),
-    h("p", { class: "hint" }, t("Médiane : la valeur du milieu, moins sensible qu'une moyenne à une partie exceptionnelle. Cliquez sur un max ou un min pour ouvrir la partie.")),
-    h("div", { class: "table-scroll" },
-      h("table", { class: "table summary-table" },
-        h("thead", {}, h("tr", {},
-          h("th", { scope: "col" }, t("Statistique")),
-          h("th", { scope: "col", class: "num" }, t("Moyenne")),
-          h("th", { scope: "col", class: "num" }, t("Médiane")),
-          h("th", { scope: "col", class: "num" }, t("Max")),
-          h("th", { scope: "col", class: "num" }, t("Min")),
-        )),
-        h("tbody", {}, rows.map(({ stat, sum }) => h("tr", {},
-          h("th", { scope: "row" }, stat.label, sum.n < perGame.length ? h("span", { class: "hint" }, " · " + t("{n} parties", { n: sum.n })) : null),
-          h("td", { class: "num" }, fmt(stat, sum.mean, false)),
-          h("td", { class: "num" }, fmt(stat, sum.median, false)),
-          extreme(stat, sum, "max"),
-          extreme(stat, sum, "min"),
-        ))),
-      ),
-    ),
+  // Tendance : ↗ / ↘ et l'écart, vert si c'est un progrès, rouge sinon ; « – » sous 4 parties.
+  const trendCell = (stat, tr) => {
+    if (!tr) return h("td", { class: "num hint" }, "–");
+    const r = Number(tr.delta.toFixed(stat.digits));
+    return h("td", { class: "num" + (r ? tone(stat, r > 0) : ""), title: t("Moyenne de vos {n} parties les plus récentes comparée à vos {n} plus anciennes", { n: tr.half }) },
+      h("span", { "aria-hidden": "true" }, r > 0 ? "↗ " : r < 0 ? "↘ " : "→ "), (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r).toFixed(stat.digits) + stat.unit);
+  };
+  return h("table", { class: "table summary-table" },
+    h("thead", {}, h("tr", {},
+      h("th", { scope: "col" }, t("Statistique")),
+      h("th", { scope: "col", class: "num" }, t("Moyenne")),
+      h("th", { scope: "col", class: "num" }, t("Médiane")),
+      h("th", { scope: "col", class: "num" }, t("Max")),
+      h("th", { scope: "col", class: "num" }, t("Min")),
+      h("th", { scope: "col", class: "num" }, t("Tendance")),
+    )),
+    h("tbody", {}, rows.map(({ stat, sum, trend }) => h("tr", {},
+      h("th", { scope: "row" }, stat.label, sum.n < perGame.length ? h("span", { class: "hint" }, " · " + t("{n} parties", { n: sum.n })) : null),
+      h("td", { class: "num" }, fmt(stat, sum.mean, false)),
+      h("td", { class: "num" }, fmt(stat, sum.median, false)),
+      extreme(stat, sum, "max"),
+      extreme(stat, sum, "min"),
+      trendCell(stat, trend),
+    ))),
   );
+}
+
+/** Une ligne par partie analysée, toutes les statistiques : à ouvrir dans Excel, LibreOffice ou Google Sheets. */
+function exportCsv(p, analyzed, perGame) {
+  const res = { win: t("Victoire"), draw: t("Nulle"), loss: t("Défaite") };
+  const day = (d) => (Number.isFinite(+d) && +d > 0 ? new Date(+d).toISOString().slice(0, 10) : "");
+  const header = [t("Date"), t("Blancs"), t("Noirs"), t("Couleur"), t("Résultat"), t("Cadence"), ...BATCH_STATS.map((s) => s.label)];
+  const rows = analyzed.map((a, i) => {
+    const g = a.meta;
+    return [day(g.date), g.white, g.black, g.color === "w" ? t("Blancs") : t("Noirs"), res[g.result] ?? "", tcLabel(g.timeClass),
+      ...BATCH_STATS.map((s) => { const v = s.get(perGame[i]); return Number.isFinite(v) ? Number(v.toFixed(s.digits)) : null; })];
+  });
+  // Excel en français / espagnol attend « ; » et la virgule décimale ; l'octet BOM lui fait lire l'UTF-8.
+  const csv = toCsv(header, rows, lang === "en" ? {} : { sep: ";", decimal: "," });
+  downloadText(`analyse-${String(p.user).replace(/[^\w-]/g, "_").slice(0, 40)}.csv`, "\uFEFF" + csv, "text/csv;charset=utf-8");
 }
 
 /** Cases « pilule » : une case à cocher stylée, accessible au clavier. */
@@ -275,6 +332,9 @@ function saveAnalyzed(p, analyzed) {
   if (now?.user === p.user && now?.platform === p.platform) store.set({ profile: { ...now, analyzed } });
 }
 
+/** Temps restant estimé (au rythme des parties déjà analysées). */
+const eta = (ms) => (ms < 60_000 ? t("moins d'une minute restante") : t("environ {n} min restantes", { n: Math.round(ms / 60_000) }));
+
 async function runBatch(indices) {
   const state = store.get();
   const p = state.profile;
@@ -288,24 +348,33 @@ async function runBatch(indices) {
   document.dispatchEvent(new CustomEvent("analyse:engine", { detail: { busy: true, label: t("analyse du profil…") } }));
 
   const picked = indices.map((i) => p.games[i]).filter(Boolean);
+  // Une partie déjà analysée dans ce profil est reprise telle quelle : seules les nouvelles passent par Stockfish.
+  const have = new Map((p.analyzed ?? []).map((a) => [a.meta, a]));
+  const todo = picked.filter((g) => !have.has(g)).length;
+  const t0 = performance.now();
+  let doneN = 0;
   const analyzed = [];
   try {
-    for (let k = 0; k < picked.length; k++) {
-      const g = picked[k];
+    for (const g of picked) {
+      const old = have.get(g);
+      if (old) { analyzed.push(old); continue; }
       let game;
       try {
         game = parseGame(g.pgn, p.platform);
       } catch {
+        doneN++;
         continue;
       }
       const analysis = await analyzeGame(game, {
         depthKey: "fast",
         signal: batch.signal,
         onProgress: (d, total) => {
-          fill.style.width = `${((k + d / total) / picked.length) * 100}%`;
-          detail.textContent = t("Partie {k} / {n} · position {d} / {total}", { k: k + 1, n: picked.length, d, total });
+          const frac = doneN + d / total, ms = performance.now() - t0;
+          fill.style.width = `${(frac / todo) * 100}%`;
+          detail.textContent = t("Partie {k} / {n} · position {d} / {total}", { k: doneN + 1, n: todo, d, total }) + (ms > 4000 && frac > 0 ? " · " + eta((ms / frac) * (todo - frac)) : "");
         },
       });
+      doneN++;
       analyzed.push({ game, analysis, color: g.color, meta: g, accuracy: analysis.accuracy[g.color] });
     }
     saveAnalyzed(p, analyzed);
